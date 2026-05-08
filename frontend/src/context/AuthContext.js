@@ -1,9 +1,8 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { supabase } from "../lib/supabase";
+import { PREMIUM_EMAILS } from "../lib/db";
 
 const AuthContext = createContext(null);
-
-const PREMIUM_EMAILS = ["guillaume.david@icloud.com"];
 
 async function loadProfile(user) {
   if (!user) return null;
@@ -63,7 +62,6 @@ export function AuthProvider({ children }) {
       options: { data: { name: name || "" } },
     });
     if (error) return { ok: false, error: error.message };
-    // Try to auto-sign-in if email confirmation is disabled
     await supabase.auth.signInWithPassword({ email: email.toLowerCase(), password });
     return { ok: true };
   };

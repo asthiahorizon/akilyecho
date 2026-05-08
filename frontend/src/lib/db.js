@@ -1,13 +1,19 @@
 import { supabase, STORAGE_BUCKET, slugify, publicUrl } from "./supabase";
 
-// ── Plan limits ──
+// Plans: Free (1 project, 5 points, 1 lang, no cover, no AI) + Pro (5 projects, unlimited points, unlimited lang, cover, AI)
 export const PLAN_LIMITS = {
-  free: { max_projects: 1, max_points: 5, max_languages: 1 },
-  premium: { max_projects: 10000, max_points: 10000, max_languages: 200 },
+  free: { max_projects: 1, max_points: 5, max_languages: 1, allow_cover: false, allow_ai: false },
+  premium: { max_projects: 5, max_points: 100000, max_languages: 200, allow_cover: true, allow_ai: true },
 };
 
+// Forced premium emails (testing / owner)
+export const PREMIUM_EMAILS = ["guillaume.david@icloud.com"];
+
 export function planFor(user) {
-  return user?.plan === "premium" ? PLAN_LIMITS.premium : PLAN_LIMITS.free;
+  if (!user) return PLAN_LIMITS.free;
+  if (user.plan === "premium") return PLAN_LIMITS.premium;
+  if (PREMIUM_EMAILS.includes((user.email || "").toLowerCase())) return PLAN_LIMITS.premium;
+  return PLAN_LIMITS.free;
 }
 
 // ── Projects ──
@@ -18,7 +24,6 @@ export async function listProjects(userId) {
     .eq("user_id", userId)
     .order("created_at", { ascending: false });
   if (error) throw error;
-  // count points
   const ids = (data || []).map(p => p.id);
   let counts = {};
   if (ids.length) {
@@ -31,25 +36,25 @@ export async function listProjects(userId) {
   return (data || []).map(p => ({ ...p, points_count: counts[p.id] || 0 }));
 }
 
-export async function createProject(userId, plan, payload) {
-  const limits = PLAN_LIMITS[plan] || PLAN_LIMITS.free;
+export async function createProject(user, payload) {
+  const limits = planFor(user);
   const { count } = await supabase
     .from("projects")
     .select("id", { count: "exact", head: true })
-    .eq("user_id", userId);
+    .eq("user_id", user.id);
   if ((count || 0) >= limits.max_projects) {
-    throw new Error(`Limite atteinte : ${limits.max_projects} projet(s). Passez Premium.`);
+    throw new Error(`Limite atteinte : ${limits.max_projects} projet(s). Passez Pro.`);
   }
   if ((payload.languages?.length || 1) > limits.max_languages) {
-    throw new Error(`Limite : ${limits.max_languages} langue(s). Passez Premium.`);
+    throw new Error(`Limite : ${limits.max_languages} langue(s). Passez Pro.`);
   }
   const slug = slugify(payload.name);
   const row = {
-    user_id: userId,
+    user_id: user.id,
     slug,
     name: payload.name,
     description: payload.description || "",
-    cover_image: payload.cover_image || "",
+    cover_image: limits.allow_cover ? (payload.cover_image || "") : "",
     ambiance_audio: payload.ambiance_audio || "",
     languages: payload.languages || ["fr"],
     translations: payload.translations || [],
@@ -83,15 +88,15 @@ export async function getPublicProjectBySlug(slug) {
   return { ...data, points: points || [] };
 }
 
-export async function updateProject(projectId, plan, payload) {
-  const limits = PLAN_LIMITS[plan] || PLAN_LIMITS.free;
+export async function updateProject(projectId, user, payload) {
+  const limits = planFor(user);
   if ((payload.languages?.length || 1) > limits.max_languages) {
-    throw new Error(`Limite : ${limits.max_languages} langue(s). Passez Premium.`);
+    throw new Error(`Limite : ${limits.max_languages} langue(s). Passez Pro.`);
   }
   const { error } = await supabase.from("projects").update({
     name: payload.name,
     description: payload.description || "",
-    cover_image: payload.cover_image || "",
+    cover_image: limits.allow_cover ? (payload.cover_image || "") : "",
     ambiance_audio: payload.ambiance_audio || "",
     languages: payload.languages,
     translations: payload.translations || [],
@@ -105,14 +110,14 @@ export async function deleteProject(projectId) {
 }
 
 // ── Points ──
-export async function createPoint(projectId, plan, payload) {
-  const limits = PLAN_LIMITS[plan] || PLAN_LIMITS.free;
+export async function createPoint(projectId, user, payload) {
+  const limits = planFor(user);
   const { count } = await supabase
     .from("project_points")
     .select("id", { count: "exact", head: true })
     .eq("project_id", projectId);
   if ((count || 0) >= limits.max_points) {
-    throw new Error(`Limite : ${limits.max_points} points. Passez Premium.`);
+    throw new Error(`Limite : ${limits.max_points} points. Passez Pro.`);
   }
   const row = {
     project_id: projectId,

@@ -1,34 +1,32 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useParams } from "react-router-dom";
-import { GoogleMap, useJsApiLoader, Marker, Circle } from "@react-google-maps/api";
+import { GoogleMap, useJsApiLoader, Marker, Circle, InfoWindow } from "@react-google-maps/api";
 import { motion, AnimatePresence } from "framer-motion";
 import { Headphones, Play, Pause, MapPin, Check, Volume2, VolumeX, ArrowRight } from "lucide-react";
 import { getPublicProjectBySlug } from "../lib/db";
 import { publicUrl } from "../lib/supabase";
 import { langMeta } from "../lib/languages";
+import { useI18n, UI_LANGUAGES } from "../lib/i18n";
+import { LangSwitcher } from "../components/NavBar";
 
 const GOOGLE_MAPS_KEY = process.env.REACT_APP_GOOGLE_MAPS_API_KEY;
 
-const DARK_MAP_STYLES = [
-  { elementType: "geometry", stylers: [{ color: "#0e0e11" }] },
-  { elementType: "labels.text.stroke", stylers: [{ color: "#0e0e11" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#71717a" }] },
-  { featureType: "administrative", elementType: "labels.text.fill", stylers: [{ color: "#a1a1aa" }] },
-  { featureType: "poi", elementType: "labels", stylers: [{ visibility: "off" }] },
-  { featureType: "poi.park", elementType: "geometry", stylers: [{ color: "#1c2620" }] },
-  { featureType: "road", elementType: "geometry", stylers: [{ color: "#1f1f23" }] },
-  { featureType: "road", elementType: "labels", stylers: [{ visibility: "simplified" }] },
+const LIGHT_MAP_STYLES = [
+  { featureType: "poi.business", stylers: [{ visibility: "off" }] },
+  { featureType: "poi.medical", stylers: [{ visibility: "off" }] },
+  { featureType: "poi.school", stylers: [{ visibility: "off" }] },
+  { featureType: "poi.attraction", elementType: "labels", stylers: [{ visibility: "simplified" }] },
   { featureType: "transit", stylers: [{ visibility: "off" }] },
-  { featureType: "water", elementType: "geometry", stylers: [{ color: "#080809" }] },
+  { featureType: "road", elementType: "labels.icon", stylers: [{ visibility: "off" }] },
 ];
 
 const MAP_OPTIONS = {
-  styles: DARK_MAP_STYLES,
+  styles: LIGHT_MAP_STYLES,
   disableDefaultUI: true,
   zoomControl: false,
   clickableIcons: false,
   gestureHandling: "greedy",
-  backgroundColor: "#0a0a0b",
+  backgroundColor: "#ECECE5",
 };
 
 const containerStyle = { width: "100%", height: "100%" };
@@ -46,6 +44,7 @@ function distanceMeters(a, b) {
 
 export default function VisitorExperience() {
   const { slug } = useParams();
+  const { t } = useI18n();
   const [project, setProject] = useState(null);
   const [error, setError] = useState(null);
   const [step, setStep] = useState("welcome");
@@ -53,12 +52,15 @@ export default function VisitorExperience() {
   const [userPos, setUserPos] = useState(null);
   const [gpsError, setGpsError] = useState(null);
   const [activePoint, setActivePoint] = useState(null);
+  const [tappedPoint, setTappedPoint] = useState(null); // popup on marker click
   const [visited, setVisited] = useState(new Set());
   const [muted, setMuted] = useState(false);
+  const [isPointPlaying, setIsPointPlaying] = useState(false);
   const audioRef = useRef(null);
   const ambianceRef = useRef(null);
   const watchIdRef = useRef(null);
   const mapRef = useRef(null);
+  const initialFitDone = useRef(false);
 
   const { isLoaded: mapsLoaded } = useJsApiLoader({
     googleMapsApiKey: GOOGLE_MAPS_KEY,
@@ -68,19 +70,21 @@ export default function VisitorExperience() {
   useEffect(() => {
     getPublicProjectBySlug(slug)
       .then(d => { setProject(d); setLanguage(d.languages?.[0] || "fr"); })
-      .catch(() => setError("Expérience introuvable"));
+      .catch(() => setError(t("v_not_found")));
   }, [slug]);
 
-  const projectTr = project?.translations?.find(t => t.language === language) || {};
+  const projectTr = project?.translations?.find(tt => tt.language === language) || {};
+  // FREE plan = no cover. The visitor should see "Auralia" by default.
   const projectName = projectTr.name || project?.name;
   const projectDesc = projectTr.description || project?.description;
+  const hasCover = !!project?.cover_image;
 
   useEffect(() => {
     if (step !== "live") return;
-    if (!navigator.geolocation) { setGpsError("Géolocalisation non supportée"); return; }
+    if (!navigator.geolocation) { setGpsError(t("v_no_audio")); return; }
     watchIdRef.current = navigator.geolocation.watchPosition(
       (pos) => { setUserPos({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setGpsError(null); },
-      (err) => setGpsError(err.message || "GPS refusé"),
+      (err) => setGpsError(err.message || t("v_gps_skip")),
       { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
     );
     return () => { if (watchIdRef.current != null) navigator.geolocation.clearWatch(watchIdRef.current); };
@@ -99,6 +103,17 @@ export default function VisitorExperience() {
     }
   }, [userPos, project, visited, activePoint]);
 
+  // Audio ducking: when point audio plays, MUTE ambiance (= volume 0). Restore when paused/closed.
+  useEffect(() => {
+    const amb = ambianceRef.current;
+    if (!amb) return;
+    if (isPointPlaying) {
+      amb.volume = 0;
+    } else {
+      amb.volume = muted ? 0 : 0.3;
+    }
+  }, [isPointPlaying, muted]);
+
   const startExperience = () => {
     if (project?.ambiance_audio && ambianceRef.current) {
       ambianceRef.current.volume = 0.3;
@@ -109,16 +124,18 @@ export default function VisitorExperience() {
   };
 
   const allowGps = () => {
-    if (!navigator.geolocation) { setGpsError("GPS non supporté"); setStep("live"); return; }
+    if (!navigator.geolocation) { setStep("live"); return; }
     navigator.geolocation.getCurrentPosition(
       (pos) => { setUserPos({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setStep("live"); },
-      (err) => { setGpsError(err.message || "Permission refusée"); setStep("live"); },
+      () => { setStep("live"); },
       { enableHighAccuracy: true, timeout: 15000 }
     );
   };
 
   const onMapLoad = useCallback((map) => {
     mapRef.current = map;
+    if (initialFitDone.current) return;
+    initialFitDone.current = true;
     if (project?.points?.length > 0) {
       if (project.points.length === 1) {
         map.setCenter({ lat: project.points[0].latitude, lng: project.points[0].longitude });
@@ -135,25 +152,31 @@ export default function VisitorExperience() {
   }, [project, userPos]);
 
   useEffect(() => {
-    if (mapRef.current && userPos) {
-      mapRef.current.panTo(userPos);
-    }
+    if (mapRef.current && userPos) mapRef.current.panTo(userPos);
   }, [userPos]);
 
   useEffect(() => {
     if (audioRef.current) audioRef.current.muted = muted;
-    if (ambianceRef.current) ambianceRef.current.muted = muted;
-  }, [muted]);
+    if (ambianceRef.current && !isPointPlaying) ambianceRef.current.muted = muted;
+  }, [muted, isPointPlaying]);
+
+  const onMarkerClick = (point) => setTappedPoint(point);
+  const onListenTapped = () => {
+    if (!tappedPoint) return;
+    setActivePoint(tappedPoint);
+    setVisited(prev => new Set(prev).add(tappedPoint.id));
+    setTappedPoint(null);
+  };
 
   if (error) return (
     <div className="min-h-screen flex items-center justify-center bg-[#0A0A0B] text-white p-6 text-center">
       <div>
-        <div className="text-3xl font-medium tracking-tight">Expérience introuvable</div>
-        <p className="mt-3 text-[#A1A1AA] text-sm">Le lien semble invalide ou supprimé.</p>
+        <div className="text-3xl font-medium tracking-tight">{t("v_not_found")}</div>
+        <p className="mt-3 text-[#A1A1AA] text-sm">{t("v_not_found_sub")}</p>
       </div>
     </div>
   );
-  if (!project) return <div className="min-h-screen flex items-center justify-center bg-[#0A0A0B] text-[#71717A]" data-testid="visitor-loading">…</div>;
+  if (!project) return <div className="min-h-screen flex items-center justify-center bg-[#0A0A0B] text-[#71717A]" data-testid="visitor-loading">{t("loading")}</div>;
 
   return (
     <div className="min-h-screen bg-[#0A0A0B] text-[#F4F4F5]">
@@ -161,14 +184,10 @@ export default function VisitorExperience() {
 
       <AnimatePresence mode="wait">
         {step === "welcome" && (
-          <motion.section
-            key="welcome"
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="relative min-h-screen flex flex-col"
-            data-testid="visitor-welcome"
-          >
+          <motion.section key="welcome" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="relative min-h-screen flex flex-col" data-testid="visitor-welcome">
+            <div className="absolute top-4 right-4 z-20"><LangSwitcher /></div>
             <div className="absolute inset-0">
-              {project.cover_image ? (
+              {hasCover ? (
                 <>
                   <img src={publicUrl(project.cover_image)} alt="" className="w-full h-full object-cover" />
                   <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(10,10,11,0.3) 0%, rgba(10,10,11,0.95) 100%)" }} />
@@ -177,19 +196,22 @@ export default function VisitorExperience() {
                 <>
                   <div className="absolute inset-0 au-glow-red" />
                   <div className="absolute inset-0 au-grid-bg opacity-30" />
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <div className="text-[18vw] md:text-[12vw] font-medium tracking-[-0.05em] text-[#B91C1C]/15 select-none">Auralia</div>
+                  </div>
                 </>
               )}
             </div>
             <div className="relative flex-1 flex flex-col justify-end p-6 pb-12 max-w-xl">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/15 bg-black/40 backdrop-blur text-xs text-white/80 self-start">
-                <span className="au-dot" /> Auralia · Expérience immersive
+                <span className="au-dot" /> {t("v_immersive")}
               </div>
               <h1 className="text-5xl md:text-7xl mt-5 leading-[0.95] font-medium tracking-tight">{projectName}</h1>
               {projectDesc && <p className="text-white/85 mt-5 leading-relaxed text-sm md:text-base">{projectDesc}</p>}
               <div className="mt-3 text-white/60 text-xs flex items-center gap-3">
-                <span className="flex items-center gap-1.5"><MapPin size={12}/> {project.points?.length || 0} points</span>
+                <span className="flex items-center gap-1.5"><MapPin size={12}/> {project.points?.length || 0} {t("v_points")}</span>
                 <span>·</span>
-                <span>Casque conseillé</span>
+                <span>{t("v_headphones")}</span>
               </div>
             </div>
             <div className="relative p-5 pb-8">
@@ -207,46 +229,34 @@ export default function VisitorExperience() {
                 </div>
               )}
               <button onClick={startExperience} className="au-button-primary w-full" data-testid="visitor-start">
-                <Headphones size={15}/> Commencer l'expérience <ArrowRight size={14}/>
+                <Headphones size={15}/> {t("v_start")} <ArrowRight size={14}/>
               </button>
             </div>
           </motion.section>
         )}
 
         {step === "gps" && (
-          <motion.section
-            key="gps"
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="min-h-screen flex flex-col items-center justify-center p-8 text-center relative"
-            data-testid="visitor-gps"
-          >
+          <motion.section key="gps" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="min-h-screen flex flex-col items-center justify-center p-8 text-center relative" data-testid="visitor-gps">
             <div className="absolute inset-0 au-glow-red pointer-events-none" />
             <div className="relative">
               <div className="w-16 h-16 rounded-full bg-[#B91C1C]/15 border border-[#B91C1C]/40 flex items-center justify-center mb-6 mx-auto text-[#B91C1C] relative">
                 <MapPin size={24} />
                 <span className="au-pulse-ring" />
               </div>
-              <h2 className="text-3xl md:text-4xl font-medium tracking-tight">Activons votre position</h2>
-              <p className="text-[#A1A1AA] mt-3 max-w-sm leading-relaxed text-sm mx-auto">L'expérience se déclenche en suivant vos pas. Votre position n'est jamais enregistrée.</p>
-              <button onClick={allowGps} className="au-button-primary mt-8" data-testid="visitor-gps-allow">
-                Autoriser la géolocalisation
-              </button>
+              <h2 className="text-3xl md:text-4xl font-medium tracking-tight">{t("v_gps_title")}</h2>
+              <p className="text-[#A1A1AA] mt-3 max-w-sm leading-relaxed text-sm mx-auto">{t("v_gps_sub")}</p>
+              <button onClick={allowGps} className="au-button-primary mt-8" data-testid="visitor-gps-allow">{t("v_gps_allow")}</button>
               <div>
-                <button onClick={()=>setStep("live")} className="text-[#71717A] mt-4 text-xs hover:text-white" data-testid="visitor-gps-skip">Continuer sans GPS</button>
+                <button onClick={()=>setStep("live")} className="text-[#71717A] mt-4 text-xs hover:text-white" data-testid="visitor-gps-skip">{t("v_gps_skip")}</button>
               </div>
             </div>
           </motion.section>
         )}
 
         {step === "live" && (
-          <motion.section
-            key="live"
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="relative h-screen w-screen overflow-hidden"
-            data-testid="visitor-live"
-          >
+          <motion.section key="live" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="relative h-screen w-screen overflow-hidden" data-testid="visitor-live">
             {!mapsLoaded ? (
-              <div className="h-full w-full flex items-center justify-center bg-[#0E0E11] text-[#71717A] text-sm">Chargement…</div>
+              <div className="h-full w-full flex items-center justify-center bg-[#ECECE5] text-[#71717A] text-sm">{t("loading")}</div>
             ) : (
               <GoogleMap mapContainerStyle={containerStyle} options={MAP_OPTIONS} onLoad={onMapLoad}>
                 {project.points?.map((p, i) => (
@@ -259,9 +269,10 @@ export default function VisitorExperience() {
                         scale: 14,
                         fillColor: visited.has(p.id) ? "#7F1D1D" : "#B91C1C",
                         fillOpacity: visited.has(p.id) ? 0.6 : 1,
-                        strokeColor: "#0A0A0B",
+                        strokeColor: "#FFFFFF",
                         strokeWeight: 3,
                       }}
+                      onClick={()=>onMarkerClick(p)}
                     />
                     <Circle
                       center={{ lat: p.latitude, lng: p.longitude }}
@@ -283,24 +294,56 @@ export default function VisitorExperience() {
                     icon={{
                       path: window.google?.maps.SymbolPath.CIRCLE,
                       scale: 8,
-                      fillColor: "#38BDF8",
+                      fillColor: "#1f6feb",
                       fillOpacity: 1,
-                      strokeColor: "#0A0A0B",
+                      strokeColor: "#FFFFFF",
                       strokeWeight: 3,
                     }}
                   />
+                )}
+                {tappedPoint && (
+                  <InfoWindow
+                    position={{ lat: tappedPoint.latitude, lng: tappedPoint.longitude }}
+                    onCloseClick={()=>setTappedPoint(null)}
+                    options={{ pixelOffset: new window.google.maps.Size(0, -22) }}
+                  >
+                    <div style={{ padding: 4, minWidth: 200, fontFamily: "'Geist', sans-serif" }}>
+                      <div style={{ fontWeight: 600, fontSize: 14, color: "#0A0A0B" }}>
+                        {tappedPoint.translations?.find(tt => tt.language === language)?.title || `${t("editor_point")} ${(project.points || []).findIndex(p => p.id === tappedPoint.id) + 1}`}
+                      </div>
+                      {(tappedPoint.translations?.find(tt => tt.language === language)?.description) && (
+                        <div style={{ fontSize: 12, color: "#52525B", marginTop: 4, lineHeight: 1.4 }}>
+                          {tappedPoint.translations.find(tt => tt.language === language).description}
+                        </div>
+                      )}
+                      <button
+                        onClick={onListenTapped}
+                        style={{ marginTop: 10, width: "100%", padding: "6px 10px", background: "#B91C1C", color: "#fff", border: 0, borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}
+                        data-testid="visitor-popup-listen"
+                      >
+                        ▶ {t("v_listen_btn")}
+                      </button>
+                    </div>
+                  </InfoWindow>
                 )}
               </GoogleMap>
             )}
 
             <div className="absolute top-0 left-0 right-0 p-3 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent text-white pointer-events-none">
               <div className="pointer-events-auto au-glass border border-[#26262C] rounded-lg px-3 py-2">
-                <div className="text-[10px] text-[#A1A1AA] uppercase tracking-wider">{visited.size}/{project.points?.length || 0} points</div>
+                <div className="text-[10px] text-[#A1A1AA] uppercase tracking-wider">{visited.size}/{project.points?.length || 0} {t("v_points")}</div>
                 <div className="text-sm font-medium mt-0.5 truncate max-w-[200px]">{projectName}</div>
               </div>
-              <button onClick={()=>setMuted(m => !m)} className="pointer-events-auto w-10 h-10 rounded-lg bg-black/60 border border-[#26262C] backdrop-blur flex items-center justify-center" data-testid="visitor-mute">
-                {muted ? <VolumeX size={15}/> : <Volume2 size={15}/>}
-              </button>
+              <div className="pointer-events-auto flex items-center gap-2">
+                {project.languages?.length > 1 && (
+                  <select value={language} onChange={(e)=>setLanguage(e.target.value)} className="au-input text-xs py-1 px-2 max-w-[110px]" data-testid="visitor-lang-select">
+                    {project.languages.map(l => <option key={l} value={l}>{langMeta(l).flag} {langMeta(l).label}</option>)}
+                  </select>
+                )}
+                <button onClick={()=>setMuted(m => !m)} className="w-9 h-9 rounded-lg bg-black/60 border border-[#26262C] backdrop-blur flex items-center justify-center" data-testid="visitor-mute">
+                  {muted ? <VolumeX size={14}/> : <Volume2 size={14}/>}
+                </button>
+              </div>
             </div>
 
             {gpsError && (
@@ -317,19 +360,16 @@ export default function VisitorExperience() {
                   language={language}
                   index={(project.points || []).findIndex(p => p.id === activePoint.id) + 1}
                   audioRef={audioRef}
-                  onClose={()=>setActivePoint(null)}
+                  onClose={()=>{ setActivePoint(null); setIsPointPlaying(false); }}
+                  onPlayingChange={setIsPointPlaying}
                 />
               )}
             </AnimatePresence>
 
             {!activePoint && !gpsError && (
-              <motion.div
-                initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
-                className="absolute bottom-5 left-3 right-3 mx-auto max-w-md au-glass border border-[#26262C] text-white p-3 rounded-xl text-center text-xs pointer-events-none"
-                data-testid="visitor-instructions"
-              >
-                <div className="label-eyebrow text-[10px] text-[#A1A1AA]">{userPos ? "Position détectée" : "En attente du GPS…"}</div>
-                <div className="mt-0.5 text-[#E4E4E7]">Approchez-vous d'un point pour déclencher l'audio</div>
+              <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="absolute bottom-5 left-3 right-3 mx-auto max-w-md au-glass border border-[#26262C] text-white p-3 rounded-xl text-center text-xs pointer-events-none" data-testid="visitor-instructions">
+                <div className="label-eyebrow text-[10px] text-[#A1A1AA]">{userPos ? t("v_position_ok") : t("v_position_wait")}</div>
+                <div className="mt-0.5 text-[#E4E4E7]">{t("v_approach")}</div>
               </motion.div>
             )}
           </motion.section>
@@ -339,8 +379,9 @@ export default function VisitorExperience() {
   );
 }
 
-function PlayerSheet({ point, language, index, audioRef, onClose }) {
-  const tr = point.translations?.find(t => t.language === language) || point.translations?.[0] || {};
+function PlayerSheet({ point, language, index, audioRef, onClose, onPlayingChange }) {
+  const { t } = useI18n();
+  const tr = point.translations?.find(tt => tt.language === language) || point.translations?.[0] || {};
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -348,17 +389,28 @@ function PlayerSheet({ point, language, index, audioRef, onClose }) {
   useEffect(() => {
     const a = audioRef.current; if (!a) return;
     const onTime = () => { setProgress(a.currentTime); setDuration(a.duration || 0); };
+    const onPlay = () => { setPlaying(true); onPlayingChange?.(true); };
+    const onPause = () => { setPlaying(false); onPlayingChange?.(false); };
+    const onEnded = () => { setPlaying(false); onPlayingChange?.(false); };
     a.addEventListener("timeupdate", onTime);
     a.addEventListener("loadedmetadata", onTime);
-    a.addEventListener("ended", () => setPlaying(false));
-    a.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
-    return () => { a.removeEventListener("timeupdate", onTime); a.pause(); };
+    a.addEventListener("play", onPlay);
+    a.addEventListener("pause", onPause);
+    a.addEventListener("ended", onEnded);
+    a.play().then(() => { setPlaying(true); onPlayingChange?.(true); }).catch(() => setPlaying(false));
+    return () => {
+      a.removeEventListener("timeupdate", onTime);
+      a.removeEventListener("play", onPlay);
+      a.removeEventListener("pause", onPause);
+      a.removeEventListener("ended", onEnded);
+      a.pause();
+      onPlayingChange?.(false);
+    };
   }, [point.id]);
 
   const toggle = () => {
     const a = audioRef.current; if (!a) return;
-    if (playing) { a.pause(); setPlaying(false); }
-    else { a.play(); setPlaying(true); }
+    if (playing) a.pause(); else a.play();
   };
 
   const fmt = (s) => {
@@ -383,11 +435,11 @@ function PlayerSheet({ point, language, index, audioRef, onClose }) {
       <div className="px-5 pt-4 pb-7">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="label-eyebrow flex items-center gap-2"><Check size={11} className="text-[#B91C1C]"/> Point {index} · Lecture</div>
-            <h3 className="text-2xl font-medium mt-2 tracking-tight">{tr.title || `Point ${index}`}</h3>
+            <div className="label-eyebrow flex items-center gap-2"><Check size={11} className="text-[#B91C1C]"/> {t("editor_point")} {index} · {t("v_player_listen")}</div>
+            <h3 className="text-2xl font-medium mt-2 tracking-tight">{tr.title || `${t("editor_point")} ${index}`}</h3>
             {tr.description && <p className="text-[#A1A1AA] mt-2 leading-relaxed text-sm">{tr.description}</p>}
           </div>
-          <button onClick={onClose} className="text-[#71717A] hover:text-white text-xs" data-testid="visitor-player-close">Masquer</button>
+          <button onClick={onClose} className="text-[#71717A] hover:text-white text-xs" data-testid="visitor-player-close">{t("v_player_close")}</button>
         </div>
 
         <div className="mt-5">
@@ -402,7 +454,7 @@ function PlayerSheet({ point, language, index, audioRef, onClose }) {
 
         <div className="mt-3 flex items-center justify-center">
           {!tr.audio_url ? (
-            <div className="text-sm text-[#71717A]">Aucun audio pour cette langue</div>
+            <div className="text-sm text-[#71717A]">{t("v_no_audio")}</div>
           ) : (
             <button onClick={toggle} className="w-14 h-14 rounded-full bg-[#B91C1C] text-white flex items-center justify-center hover:bg-[#991B1B] transition-colors shadow-[0_0_0_4px_rgba(185,28,28,0.25)]" data-testid="visitor-player-toggle">
               {playing ? <Pause size={20} fill="white"/> : <Play size={20} fill="white" className="ml-0.5"/>}

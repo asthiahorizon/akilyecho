@@ -1,26 +1,34 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { MapPin, Headphones, Languages, QrCode, Sparkles, ArrowRight, Compass, Trees, Footprints, Volume2, Zap, Activity } from "lucide-react";
+import { MapPin, Headphones, Languages, QrCode, Sparkles, ArrowRight, Compass, Trees, Footprints, Volume2, Zap, Activity, Check } from "lucide-react";
 import NavBar from "../components/NavBar";
 import Logo from "../components/Logo";
-
-const features = [
-  { icon: MapPin, title: "Carte interactive", text: "Posez vos points GPS d'un clic. Définissez le rayon de déclenchement à la seconde." },
-  { icon: Headphones, title: "Audio géolocalisé", text: "Chaque audio se déclenche automatiquement quand le visiteur entre dans la zone." },
-  { icon: Languages, title: "Multilingue natif", text: "Français, Anglais, Allemand, Italien — un parcours, plusieurs voix." },
-  { icon: QrCode, title: "QR code unique", text: "Partagez votre expérience d'un scan. Aucune installation, aucun store." },
-  { icon: Volume2, title: "Ambiance continue", text: "Une trame sonore globale qui sublime tout le parcours en arrière-plan." },
-  { icon: Sparkles, title: "Sans code", text: "Studio glisser-déposer. Vous racontez, Auralia s'occupe du reste." },
-];
-
-const usecases = [
-  { icon: Trees, title: "Balades en forêt", text: "Sentiers méditatifs, retraites en pleine nature, audioguides botaniques." },
-  { icon: Compass, title: "Tourisme & culture", text: "Parcours historiques, visites de villages, expositions outdoor, musées." },
-  { icon: Footprints, title: "Aventures narratives", text: "Storytelling immersif, escape games géolocalisés, expériences de marque." },
-];
+import { useI18n } from "../lib/i18n";
 
 export default function Landing() {
+  const { t } = useI18n();
+
+  const features = [
+    { icon: MapPin, title: t("feat_map_t"), text: t("feat_map_d") },
+    { icon: Headphones, title: t("feat_audio_t"), text: t("feat_audio_d") },
+    { icon: Languages, title: t("feat_lang_t"), text: t("feat_lang_d") },
+    { icon: QrCode, title: t("feat_qr_t"), text: t("feat_qr_d") },
+    { icon: Volume2, title: t("feat_amb_t"), text: t("feat_amb_d") },
+    { icon: Sparkles, title: t("feat_nocode_t"), text: t("feat_nocode_d") },
+  ];
+  const usecases = [
+    { icon: Trees, title: t("uc_forest_t"), text: t("uc_forest_d") },
+    { icon: Compass, title: t("uc_culture_t"), text: t("uc_culture_d") },
+    { icon: Footprints, title: t("uc_story_t"), text: t("uc_story_d") },
+  ];
+  const steps = [
+    { n: "01", t: t("how_step_1_t"), d: t("how_step_1_d") },
+    { n: "02", t: t("how_step_2_t"), d: t("how_step_2_d") },
+    { n: "03", t: t("how_step_3_t"), d: t("how_step_3_d") },
+    { n: "04", t: t("how_step_4_t"), d: t("how_step_4_d") },
+  ];
+
   return (
     <div className="min-h-screen text-[#F4F4F5] bg-[#0A0A0B]">
       <NavBar />
@@ -33,33 +41,26 @@ export default function Landing() {
 
         <div className="relative max-w-7xl mx-auto px-5 md:px-8 pt-20 md:pt-28 pb-24 md:pb-36">
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7 }}>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#26262C] bg-[#131316] text-xs text-[#A1A1AA]">
-              <span className="au-dot" />
-              Auralia v1 · Disponible en bêta
-            </div>
-            <h1 className="mt-7 text-5xl md:text-7xl lg:text-[88px] font-medium tracking-[-0.04em] leading-[0.95] max-w-4xl">
-              Le studio des expériences<br />
-              <span className="text-[#A1A1AA]">audio géolocalisées.</span>
+            <h1 className="text-5xl md:text-7xl lg:text-[88px] font-medium tracking-[-0.04em] leading-[0.95] max-w-4xl">
+              {t("hero_title_1")}<br />
+              <span className="text-[#A1A1AA]">{t("hero_title_2")}</span>
             </h1>
-            <p className="text-[#A1A1AA] text-lg md:text-xl mt-7 max-w-2xl leading-relaxed">
-              Posez des points sur une carte, ajoutez vos audios, partagez un QR. Vos visiteurs marchent — l'histoire se déclenche d'elle-même.
-            </p>
+            <p className="text-[#A1A1AA] text-lg md:text-xl mt-7 max-w-2xl leading-relaxed">{t("hero_sub")}</p>
             <div className="mt-10 flex flex-wrap items-center gap-3">
               <Link to="/register" className="au-button-primary" data-testid="hero-cta-register">
-                Créer une expérience <ArrowRight size={15} />
+                {t("hero_cta")} <ArrowRight size={15} />
               </Link>
-              <a href="#how" className="au-button-ghost" data-testid="hero-cta-how">Voir comment ça marche</a>
+              <a href="#how" className="au-button-ghost" data-testid="hero-cta-how">{t("hero_cta_how")}</a>
             </div>
 
-            {/* Stats strip */}
             <div className="mt-16 grid grid-cols-2 md:grid-cols-4 gap-px bg-[#26262C] border border-[#26262C] rounded-xl overflow-hidden max-w-3xl">
               {[
-                { k: "20m", l: "rayon GPS minimum" },
-                { k: "4", l: "langues supportées" },
-                { k: "<5min", l: "pour un parcours" },
-                { k: "0€", l: "pour démarrer" },
-              ].map((s) => (
-                <div key={s.l} className="bg-[#0A0A0B] p-5">
+                { k: "20m", l: t("stat_radius") },
+                { k: "75+", l: t("stat_languages") },
+                { k: "<5min", l: t("stat_speed") },
+                { k: "0€", l: t("stat_free") },
+              ].map((s, i) => (
+                <div key={i} className="bg-[#0A0A0B] p-5">
                   <div className="text-2xl md:text-3xl font-medium tracking-tight">{s.k}</div>
                   <div className="text-xs text-[#71717A] mt-1">{s.l}</div>
                 </div>
@@ -84,7 +85,7 @@ export default function Landing() {
               </div>
               <div className="grid grid-cols-12 h-[440px]">
                 <div className="col-span-3 border-r border-[#26262C] p-4 space-y-3">
-                  <div className="label-eyebrow">Points · 7</div>
+                  <div className="label-eyebrow">{t("editor_points")} · 7</div>
                   {[
                     { n: 1, t: "L'orée du bois" },
                     { n: 2, t: "Pierre du druide" },
@@ -112,10 +113,10 @@ export default function Landing() {
                   <div className="absolute bottom-4 left-4 px-3 py-1.5 rounded-md bg-[#0A0A0B]/80 border border-[#26262C] text-[11px] text-[#A1A1AA] font-mono">48.857° N, 2.295° E</div>
                 </div>
                 <div className="col-span-3 border-l border-[#26262C] p-4 space-y-4">
-                  <div className="label-eyebrow">Point sélectionné</div>
+                  <div className="label-eyebrow">{t("editor_point")}</div>
                   <div className="text-base font-medium">Pierre du druide</div>
                   <div>
-                    <div className="text-[11px] text-[#71717A] mb-1">Rayon</div>
+                    <div className="text-[11px] text-[#71717A] mb-1">{t("editor_radius")}</div>
                     <div className="h-1 bg-[#26262C] rounded-full"><div className="h-full bg-[#B91C1C] rounded-full" style={{ width: "55%" }} /></div>
                     <div className="text-xs text-[#A1A1AA] mt-1">35 m</div>
                   </div>
@@ -139,17 +140,12 @@ export default function Landing() {
         <div className="max-w-7xl mx-auto px-5 md:px-8">
           <div className="grid md:grid-cols-2 gap-12 md:gap-20 items-start">
             <div>
-              <span className="label-eyebrow">Workflow</span>
-              <h2 className="mt-3 text-4xl md:text-5xl font-medium tracking-tight">Quatre étapes,<br/>une émotion durable.</h2>
-              <p className="text-[#A1A1AA] mt-5 leading-relaxed">Auralia élimine la complexité des audioguides classiques. Pas de SDK, pas de store, pas d'installation. Juste un lien.</p>
+              <span className="label-eyebrow">{t("how_eyebrow")}</span>
+              <h2 className="mt-3 text-4xl md:text-5xl font-medium tracking-tight">{t("how_title_1")}<br/>{t("how_title_2")}</h2>
+              <p className="text-[#A1A1AA] mt-5 leading-relaxed">{t("how_intro")}</p>
             </div>
             <ol className="space-y-3">
-              {[
-                { n: "01", t: "Vous dessinez le parcours", d: "Sur une carte, vous posez les points où vos histoires doivent vivre." },
-                { n: "02", t: "Vous donnez votre voix", d: "Téléchargez vos audios — narration, musique, ambiances. Plusieurs langues." },
-                { n: "03", t: "Vous partagez un QR", d: "Un seul scan ouvre l'expérience dans le navigateur. Aucune installation." },
-                { n: "04", t: "Le visiteur marche", d: "Les audios se déclenchent au bon endroit, au bon moment." },
-              ].map((s) => (
+              {steps.map((s) => (
                 <li key={s.n} className="au-card p-6 flex gap-5" data-testid={`how-step-${s.n}`}>
                   <div className="font-mono text-sm text-[#B91C1C] mt-1">{s.n}</div>
                   <div>
@@ -167,13 +163,13 @@ export default function Landing() {
       <section id="features" className="py-24 md:py-28 border-t border-[#26262C]">
         <div className="max-w-7xl mx-auto px-5 md:px-8">
           <div className="max-w-2xl">
-            <span className="label-eyebrow">Le studio</span>
-            <h2 className="mt-3 text-4xl md:text-5xl font-medium tracking-tight">Tout pour <span className="text-[#B91C1C]">raconter un lieu</span>.</h2>
+            <span className="label-eyebrow">{t("feat_eyebrow")}</span>
+            <h2 className="mt-3 text-4xl md:text-5xl font-medium tracking-tight">{t("feat_title_1")} <span className="text-[#B91C1C]">{t("feat_title_2")}</span>.</h2>
           </div>
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-px bg-[#26262C] border border-[#26262C] rounded-xl mt-12 overflow-hidden">
             {features.map((f, i) => (
               <motion.div
-                key={f.title}
+                key={i}
                 initial={{ opacity: 0, y: 12 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
@@ -196,13 +192,13 @@ export default function Landing() {
       <section id="usecases" className="py-24 md:py-28 border-t border-[#26262C]">
         <div className="max-w-7xl mx-auto px-5 md:px-8">
           <div className="max-w-2xl">
-            <span className="label-eyebrow">Pour qui</span>
-            <h2 className="mt-3 text-4xl md:text-5xl font-medium tracking-tight">Une plateforme,<br/>mille histoires.</h2>
-            <p className="text-[#A1A1AA] mt-5 leading-relaxed">Offices de tourisme, créateurs d'expériences, guides indépendants, musées, professeurs, conteurs.</p>
+            <span className="label-eyebrow">{t("uc_eyebrow")}</span>
+            <h2 className="mt-3 text-4xl md:text-5xl font-medium tracking-tight">{t("uc_title_1")}<br/>{t("uc_title_2")}</h2>
+            <p className="text-[#A1A1AA] mt-5 leading-relaxed">{t("uc_sub")}</p>
           </div>
           <div className="grid md:grid-cols-3 gap-4 mt-12">
             {usecases.map((u, i) => (
-              <div key={u.title} className="au-card p-7" data-testid={`usecase-${i}`}>
+              <div key={i} className="au-card p-7" data-testid={`usecase-${i}`}>
                 <u.icon size={22} strokeWidth={1.5} className="text-[#B91C1C]" />
                 <div className="mt-5 text-xl font-medium">{u.title}</div>
                 <div className="text-[#A1A1AA] mt-2 leading-relaxed text-sm">{u.text}</div>
@@ -212,37 +208,38 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* PRICING */}
+      {/* PRICING (2 plans) */}
       <section id="pricing" className="py-24 md:py-28 border-t border-[#26262C] relative overflow-hidden">
         <div className="absolute inset-0 au-glow-red opacity-50 pointer-events-none" />
         <div className="relative max-w-7xl mx-auto px-5 md:px-8">
           <div className="max-w-2xl">
-            <span className="label-eyebrow">Tarifs</span>
-            <h2 className="mt-3 text-4xl md:text-5xl font-medium tracking-tight">Commencez gratuitement.<br/><span className="text-[#A1A1AA]">Évoluez à votre rythme.</span></h2>
+            <span className="label-eyebrow">{t("pricing_eyebrow")}</span>
+            <h2 className="mt-3 text-4xl md:text-5xl font-medium tracking-tight">{t("pricing_title_1")}<br/><span className="text-[#A1A1AA]">{t("pricing_title_2")}</span></h2>
           </div>
           <div className="grid md:grid-cols-2 gap-4 mt-12 max-w-4xl">
             <div className="au-card p-8" data-testid="pricing-free">
-              <div className="label-eyebrow">Découverte</div>
-              <div className="mt-3 text-4xl font-medium tracking-tight">Gratuit</div>
-              <div className="text-sm text-[#71717A] mt-1">Pour toujours</div>
+              <div className="label-eyebrow">{t("plan_free_sub")}</div>
+              <div className="mt-3 text-2xl font-medium tracking-tight">{t("plan_free")}</div>
+              <div className="mt-4 text-4xl font-medium tracking-tight">0 CHF<span className="text-base text-[#71717A] font-normal">{t("plan_per_month")}</span></div>
+              <div className="text-xs text-[#71717A] mt-1">{t("plan_forever")}</div>
               <ul className="mt-7 space-y-2.5 text-sm text-[#D4D4D8]">
-                {["1 expérience publiée", "Jusqu'à 5 points GPS", "1 langue", "QR code & lien public"].map(t => (
-                  <li key={t} className="flex items-start gap-2"><Zap size={13} className="text-[#B91C1C] mt-0.5" /> {t}</li>
+                {[t("plan_free_f1"), t("plan_free_f2"), t("plan_free_f3"), t("plan_free_f4"), t("plan_free_f5"), t("plan_free_f6")].map((line, i) => (
+                  <li key={i} className="flex items-start gap-2"><Check size={13} className="text-[#71717A] mt-0.5" /> {line}</li>
                 ))}
               </ul>
-              <Link to="/register" className="au-button-ghost mt-8 w-full" data-testid="pricing-free-cta">Créer mon compte</Link>
+              <Link to="/register" className="au-button-ghost mt-8 w-full" data-testid="pricing-free-cta">{t("plan_cta_free")}</Link>
             </div>
             <div className="rounded-xl p-8 border border-[#B91C1C]/50 bg-gradient-to-b from-[#B91C1C]/10 to-transparent relative" data-testid="pricing-premium">
-              <div className="absolute top-3 right-3 au-chip au-chip-red">Bientôt</div>
-              <div className="label-eyebrow text-[#FCA5A5]">Auralia Pro</div>
-              <div className="mt-3 text-4xl font-medium tracking-tight">19€<span className="text-base text-[#71717A] font-normal">/mois</span></div>
-              <div className="text-sm text-[#71717A] mt-1">Pour les créateurs sérieux</div>
+              <div className="absolute top-3 right-3 au-chip au-chip-red">Pro</div>
+              <div className="label-eyebrow text-[#FCA5A5]">{t("plan_pro_sub")}</div>
+              <div className="mt-3 text-2xl font-medium tracking-tight">{t("plan_pro")}</div>
+              <div className="mt-4 text-4xl font-medium tracking-tight">{t("plan_pro_price")}<span className="text-base text-[#71717A] font-normal">{t("plan_per_month")}</span></div>
               <ul className="mt-7 space-y-2.5 text-sm text-[#D4D4D8]">
-                {["Expériences illimitées", "Points illimités", "Multilingue complet", "Branding personnalisé", "Analytics visiteurs"].map(t => (
-                  <li key={t} className="flex items-start gap-2"><Zap size={13} className="text-[#B91C1C] mt-0.5" /> {t}</li>
+                {[t("plan_pro_f1"), t("plan_pro_f2"), t("plan_pro_f3"), t("plan_pro_f4"), t("plan_pro_f5"), t("plan_pro_f6")].map((line, i) => (
+                  <li key={i} className="flex items-start gap-2"><Zap size={13} className="text-[#B91C1C] mt-0.5" /> {line}</li>
                 ))}
               </ul>
-              <button className="au-button-primary mt-8 w-full" data-testid="pricing-premium-cta">M'avertir au lancement</button>
+              <button className="au-button-primary mt-8 w-full" data-testid="pricing-premium-cta">{t("plan_cta_pro")}</button>
             </div>
           </div>
         </div>
@@ -251,11 +248,11 @@ export default function Landing() {
       {/* CTA */}
       <section className="py-24 md:py-32 border-t border-[#26262C]">
         <div className="max-w-4xl mx-auto px-5 md:px-8 text-center">
-          <span className="label-eyebrow">Prêt&nbsp;?</span>
-          <h2 className="mt-4 text-5xl md:text-6xl font-medium tracking-tight leading-[1.05]">Donnez une voix<br/><span className="text-[#B91C1C]">aux lieux que vous aimez.</span></h2>
+          <span className="label-eyebrow">{t("final_eyebrow")}</span>
+          <h2 className="mt-4 text-5xl md:text-6xl font-medium tracking-tight leading-[1.05]">{t("final_title_1")}<br/><span className="text-[#B91C1C]">{t("final_title_2")}</span></h2>
           <div className="mt-10 flex justify-center gap-3">
-            <Link to="/register" className="au-button-primary" data-testid="footer-cta-register">Commencer gratuitement <ArrowRight size={15} /></Link>
-            <a href="#how" className="au-button-ghost">Voir le studio</a>
+            <Link to="/register" className="au-button-primary" data-testid="footer-cta-register">{t("final_cta")} <ArrowRight size={15} /></Link>
+            <a href="#how" className="au-button-ghost">{t("final_cta_2")}</a>
           </div>
         </div>
       </section>
@@ -264,11 +261,11 @@ export default function Landing() {
         <div className="max-w-7xl mx-auto px-5 md:px-8 flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-[#71717A]">
           <div className="flex items-center gap-2">
             <Logo size={16} />
-            <span className="ml-2">· Le monde, raconté.</span>
+            <span className="ml-2">{t("footer_tagline")}</span>
           </div>
           <div className="flex gap-5">
-            <a href="/login" className="hover:text-white">Connexion</a>
-            <a href="/register" className="hover:text-white">Inscription</a>
+            <a href="/login" className="hover:text-white">{t("footer_login")}</a>
+            <a href="/register" className="hover:text-white">{t("footer_register")}</a>
           </div>
         </div>
       </footer>

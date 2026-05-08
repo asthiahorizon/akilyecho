@@ -6,11 +6,14 @@ import { toast } from "sonner";
 import { Plus, MapPin, Languages, Trash2, Edit3, Share2, Crown, X, Search, LayoutGrid, List, Folder } from "lucide-react";
 import NavBar from "../components/NavBar";
 import { useAuth } from "../context/AuthContext";
-import { listProjects, createProject, deleteProject } from "../lib/db";
+import { listProjects, createProject, deleteProject, planFor } from "../lib/db";
 import { publicUrl } from "../lib/supabase";
+import { useI18n } from "../lib/i18n";
+import { QRImage, DownloadQRButton } from "../components/QRCode";
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -26,7 +29,7 @@ export default function Dashboard() {
     if (!user?.id) return;
     setLoading(true);
     try { setProjects(await listProjects(user.id)); }
-    catch (e) { toast.error(e.message || "Erreur"); }
+    catch (e) { toast.error(e.message || t("error")); }
     finally { setLoading(false); }
   };
 
@@ -37,32 +40,32 @@ export default function Dashboard() {
     if (!name.trim()) return;
     setCreating(true);
     try {
-      const data = await createProject(user.id, user.plan, {
-        name,
-        description,
-        languages: ["fr"],
+      const data = await createProject(user, {
+        name, description, languages: ["fr"],
         translations: [{ language: "fr", name, description }],
       });
-      toast.success("Expérience créée");
+      toast.success(t("create"));
       setCreateOpen(false);
       setName(""); setDescription("");
       navigate(`/editor/${data.id}`);
     } catch (e) {
-      toast.error(e.message || "Erreur de création");
+      toast.error(e.message || t("error"));
     } finally { setCreating(false); }
   };
 
   const onDelete = async (id, e) => {
     e?.stopPropagation();
-    if (!window.confirm("Supprimer cette expérience ?")) return;
+    if (!window.confirm(t("delete_confirm"))) return;
     try {
       await deleteProject(id);
-      toast.success("Supprimée");
+      toast.success(t("deleted"));
       setProjects(projects.filter(p => p.id !== id));
     } catch (e) { toast.error(e.message); }
   };
 
-  const isPremium = user?.plan === "premium";
+  const limits = planFor(user);
+  const isPremium = limits === planFor({ ...user, plan: "premium" });
+  const realIsPremium = user?.plan === "premium" || (user && limits.allow_ai);
   const filtered = projects.filter(p => p.name.toLowerCase().includes(search.toLowerCase()));
   const totalPoints = projects.reduce((s, p) => s + (p.points_count || 0), 0);
 
@@ -74,24 +77,24 @@ export default function Dashboard() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-3">
-              <h1 className="text-2xl md:text-3xl font-medium tracking-tight">Studio</h1>
-              <span className={isPremium ? "au-chip au-chip-red" : "au-chip"} data-testid="dashboard-plan-badge">
-                {isPremium ? (<><Crown size={11}/> Premium</>) : "Gratuit"}
+              <h1 className="text-2xl md:text-3xl font-medium tracking-tight">{t("dash_studio")}</h1>
+              <span className={realIsPremium ? "au-chip au-chip-red" : "au-chip"} data-testid="dashboard-plan-badge">
+                {realIsPremium ? (<><Crown size={11}/> Pro</>) : t("dash_free")}
               </span>
             </div>
-            <p className="text-sm text-[#A1A1AA] mt-1">Bienvenue {user?.name || ""} · {projects.length} expérience{projects.length > 1 ? "s" : ""} · {totalPoints} point{totalPoints > 1 ? "s" : ""}</p>
+            <p className="text-sm text-[#A1A1AA] mt-1">{t("dash_welcome")} {user?.name || ""} · {projects.length} {t("dash_experiences")} · {totalPoints} {t("dash_points")}</p>
           </div>
           <button onClick={()=>setCreateOpen(true)} className="au-button-primary" data-testid="dashboard-new-project">
-            <Plus size={15}/> Nouvelle expérience
+            <Plus size={15}/> {t("dash_new")}
           </button>
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-[#26262C] border border-[#26262C] rounded-xl overflow-hidden mt-6">
           {[
-            { l: "Expériences", v: projects.length, max: isPremium ? "∞" : "1" },
-            { l: "Points totaux", v: totalPoints, max: isPremium ? "∞" : `${projects.length * 5}` },
-            { l: "Plan", v: isPremium ? "Premium" : "Gratuit" },
-            { l: "Membre depuis", v: user?.created_at ? new Date(user.created_at).toLocaleDateString("fr-FR", { month: "short", year: "numeric" }) : "—" },
+            { l: t("dash_total_exp"), v: projects.length, max: realIsPremium ? "5" : "1" },
+            { l: t("dash_total_pts"), v: totalPoints, max: realIsPremium ? "∞" : `${projects.length * 5}` },
+            { l: t("dash_plan"), v: realIsPremium ? "Pro" : t("dash_free") },
+            { l: t("dash_member"), v: user?.created_at ? new Date(user.created_at).toLocaleDateString(undefined, { month: "short", year: "numeric" }) : "—" },
           ].map((s, i) => (
             <div key={i} className="bg-[#0A0A0B] p-4">
               <div className="text-xs text-[#71717A]">{s.l}</div>
@@ -105,7 +108,7 @@ export default function Dashboard() {
         <div className="flex items-center justify-between gap-3 mt-8">
           <div className="relative flex-1 max-w-md">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#71717A]" />
-            <input value={search} onChange={(e)=>setSearch(e.target.value)} placeholder="Rechercher une expérience…" className="au-input pl-9 text-sm" data-testid="dashboard-search" />
+            <input value={search} onChange={(e)=>setSearch(e.target.value)} placeholder={t("dash_search")} className="au-input pl-9 text-sm" data-testid="dashboard-search" />
           </div>
           <div className="flex items-center bg-[#131316] border border-[#26262C] rounded-md p-0.5">
             <button onClick={()=>setView("list")} className={`p-1.5 rounded ${view === "list" ? "bg-[#26262C] text-white" : "text-[#71717A]"}`} data-testid="dashboard-view-list"><List size={14}/></button>
@@ -115,17 +118,13 @@ export default function Dashboard() {
 
         <div className="mt-5">
           {loading ? (
-            <div className="text-[#71717A] py-20 text-center text-sm" data-testid="dashboard-loading">Chargement…</div>
+            <div className="text-[#71717A] py-20 text-center text-sm" data-testid="dashboard-loading">{t("loading")}</div>
           ) : filtered.length === 0 ? (
             <EmptyState onCreate={()=>setCreateOpen(true)} hasProjects={projects.length > 0} />
           ) : view === "list" ? (
             <div className="border border-[#26262C] rounded-xl overflow-hidden bg-[#131316]" data-testid="dashboard-projects-list">
               <div className="grid au-row text-[11px] text-[#71717A] uppercase tracking-wider font-medium" style={{ gridTemplateColumns: "1fr 90px 80px 130px 130px" }}>
-                <div>Expérience</div>
-                <div>Points</div>
-                <div>Langues</div>
-                <div>Créée</div>
-                <div className="text-right">Actions</div>
+                <div>{t("col_exp")}</div><div>{t("col_pts")}</div><div>{t("col_lang")}</div><div>{t("col_created")}</div><div className="text-right">{t("col_actions")}</div>
               </div>
               {filtered.map((p) => (
                 <ListRow key={p.id} project={p} onShare={()=>setShareOpen(p)} onDelete={(e)=>onDelete(p.id, e)} navigate={navigate} />
@@ -145,20 +144,20 @@ export default function Dashboard() {
         <AnimatePresence>
           {createOpen && (
             <Modal onClose={()=>setCreateOpen(false)} testId="create-modal">
-              <div className="text-2xl font-medium tracking-tight">Nouvelle expérience</div>
-              <p className="text-[#A1A1AA] mt-1 text-sm">Donnez-lui un nom — vous pourrez tout modifier ensuite.</p>
+              <div className="text-2xl font-medium tracking-tight">{t("create_title")}</div>
+              <p className="text-[#A1A1AA] mt-1 text-sm">{t("create_sub")}</p>
               <form onSubmit={onCreate} className="mt-6 space-y-4">
                 <div>
-                  <label className="label-eyebrow">Nom</label>
-                  <input value={name} onChange={(e)=>setName(e.target.value)} className="au-input mt-2" placeholder="Sentier des échos" required data-testid="create-project-name" />
+                  <label className="label-eyebrow">{t("create_name")}</label>
+                  <input value={name} onChange={(e)=>setName(e.target.value)} className="au-input mt-2" placeholder={t("create_name_ph")} required data-testid="create-project-name" />
                 </div>
                 <div>
-                  <label className="label-eyebrow">Description (optionnelle)</label>
-                  <textarea value={description} onChange={(e)=>setDescription(e.target.value)} className="au-input mt-2 min-h-[90px]" placeholder="Quelques mots…" data-testid="create-project-description" />
+                  <label className="label-eyebrow">{t("create_desc")}</label>
+                  <textarea value={description} onChange={(e)=>setDescription(e.target.value)} className="au-input mt-2 min-h-[90px]" placeholder={t("create_desc_ph")} data-testid="create-project-description" />
                 </div>
                 <div className="flex items-center justify-end gap-2 pt-2">
-                  <button type="button" onClick={()=>setCreateOpen(false)} className="au-button-ghost" data-testid="create-project-cancel">Annuler</button>
-                  <button type="submit" disabled={creating} className="au-button-primary" data-testid="create-project-submit">{creating ? "Création…" : "Créer"}</button>
+                  <button type="button" onClick={()=>setCreateOpen(false)} className="au-button-ghost" data-testid="create-project-cancel">{t("cancel")}</button>
+                  <button type="submit" disabled={creating} className="au-button-primary" data-testid="create-project-submit">{creating ? t("creating") : t("create")}</button>
                 </div>
               </form>
             </Modal>
@@ -171,6 +170,7 @@ export default function Dashboard() {
 }
 
 function ListRow({ project, onShare, onDelete, navigate }) {
+  const { t } = useI18n();
   const goto = () => navigate(`/editor/${project.id}`);
   return (
     <div onClick={goto} className="grid au-row text-sm cursor-pointer" style={{ gridTemplateColumns: "1fr 90px 80px 130px 130px" }} data-testid={`project-row-${project.id}`}>
@@ -180,22 +180,23 @@ function ListRow({ project, onShare, onDelete, navigate }) {
         </div>
         <div className="min-w-0">
           <div className="font-medium truncate">{project.name}</div>
-          <div className="text-xs text-[#71717A] truncate">{project.description || "Sans description"}</div>
+          <div className="text-xs text-[#71717A] truncate">{project.description || t("no_desc")}</div>
         </div>
       </div>
       <div className="text-[#D4D4D8] flex items-center gap-1.5 text-xs"><MapPin size={12} className="text-[#71717A]"/> {project.points_count || 0}</div>
       <div className="text-[#D4D4D8] flex items-center gap-1.5 text-xs"><Languages size={12} className="text-[#71717A]"/> {project.languages?.length || 1}</div>
-      <div className="text-[#A1A1AA] text-xs">{new Date(project.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}</div>
+      <div className="text-[#A1A1AA] text-xs">{new Date(project.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</div>
       <div className="flex items-center justify-end gap-1" onClick={(e)=>e.stopPropagation()}>
-        <button onClick={(e)=>{e.stopPropagation(); navigate(`/editor/${project.id}`);}} className="p-1.5 hover:bg-[#26262C] rounded-md text-[#A1A1AA] hover:text-white" title="Éditer" data-testid={`edit-project-${project.id}`}><Edit3 size={13}/></button>
-        <button onClick={(e)=>{e.stopPropagation(); onShare();}} className="p-1.5 hover:bg-[#26262C] rounded-md text-[#A1A1AA] hover:text-white" title="Partager" data-testid={`share-project-${project.id}`}><Share2 size={13}/></button>
-        <button onClick={onDelete} className="p-1.5 hover:bg-[#26262C] rounded-md text-[#A1A1AA] hover:text-[#FCA5A5]" title="Supprimer" data-testid={`delete-project-${project.id}`}><Trash2 size={13}/></button>
+        <button onClick={(e)=>{e.stopPropagation(); navigate(`/editor/${project.id}`);}} className="p-1.5 hover:bg-[#26262C] rounded-md text-[#A1A1AA] hover:text-white" data-testid={`edit-project-${project.id}`}><Edit3 size={13}/></button>
+        <button onClick={(e)=>{e.stopPropagation(); onShare();}} className="p-1.5 hover:bg-[#26262C] rounded-md text-[#A1A1AA] hover:text-white" data-testid={`share-project-${project.id}`}><Share2 size={13}/></button>
+        <button onClick={onDelete} className="p-1.5 hover:bg-[#26262C] rounded-md text-[#A1A1AA] hover:text-[#FCA5A5]" data-testid={`delete-project-${project.id}`}><Trash2 size={13}/></button>
       </div>
     </div>
   );
 }
 
 function GridCard({ project, onShare, onDelete }) {
+  const { t } = useI18n();
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="au-card overflow-hidden flex flex-col" data-testid={`project-card-${project.id}`}>
       <Link to={`/editor/${project.id}`} className="block">
@@ -214,10 +215,10 @@ function GridCard({ project, onShare, onDelete }) {
       </Link>
       <div className="p-4 flex-1 flex flex-col">
         <div className="font-medium truncate">{project.name}</div>
-        <div className="text-xs text-[#71717A] mt-1 line-clamp-2 min-h-[32px]">{project.description || "Sans description"}</div>
-        <div className="mt-3 text-[11px] text-[#52525B] font-mono">{new Date(project.created_at).toLocaleDateString("fr-FR")}</div>
+        <div className="text-xs text-[#71717A] mt-1 line-clamp-2 min-h-[32px]">{project.description || t("no_desc")}</div>
+        <div className="mt-3 text-[11px] text-[#52525B] font-mono">{new Date(project.created_at).toLocaleDateString()}</div>
         <div className="mt-3 flex items-center gap-1.5 pt-3 border-t border-[#26262C]">
-          <Link to={`/editor/${project.id}`} className="flex-1 au-button-soft text-xs py-1.5"><Edit3 size={12}/> Éditer</Link>
+          <Link to={`/editor/${project.id}`} className="flex-1 au-button-soft text-xs py-1.5"><Edit3 size={12}/></Link>
           <button onClick={onShare} className="au-button-soft text-xs py-1.5 px-2.5"><Share2 size={12}/></button>
           <button onClick={onDelete} className="au-button-soft text-xs py-1.5 px-2.5 hover:!text-[#FCA5A5]"><Trash2 size={12}/></button>
         </div>
@@ -227,12 +228,13 @@ function GridCard({ project, onShare, onDelete }) {
 }
 
 function EmptyState({ onCreate, hasProjects }) {
+  const { t } = useI18n();
   return (
     <div className="text-center py-20 border border-dashed border-[#26262C] rounded-xl bg-[#131316]" data-testid="dashboard-empty">
       <div className="w-12 h-12 rounded-full bg-[#1A1A1E] border border-[#26262C] flex items-center justify-center text-[#B91C1C] mx-auto"><Plus size={20}/></div>
-      <div className="mt-5 text-xl font-medium tracking-tight">{hasProjects ? "Aucun résultat" : "Le silence avant l'histoire"}</div>
-      <p className="text-[#A1A1AA] text-sm mt-2 max-w-md mx-auto">{hasProjects ? "Aucune expérience ne correspond à votre recherche." : "Créez votre premier parcours immersif en moins de 5 minutes."}</p>
-      {!hasProjects && <button onClick={onCreate} className="au-button-primary mt-6" data-testid="dashboard-empty-cta"><Plus size={14}/> Créer ma première expérience</button>}
+      <div className="mt-5 text-xl font-medium tracking-tight">{hasProjects ? t("no_results") : t("empty_title")}</div>
+      <p className="text-[#A1A1AA] text-sm mt-2 max-w-md mx-auto">{hasProjects ? t("no_results_sub") : t("empty_sub")}</p>
+      {!hasProjects && <button onClick={onCreate} className="au-button-primary mt-6" data-testid="dashboard-empty-cta"><Plus size={14}/> {t("empty_cta")}</button>}
     </div>
   );
 }
@@ -254,33 +256,31 @@ export function Modal({ children, onClose, testId }) {
 }
 
 function ShareModal({ project, onClose }) {
+  const { t } = useI18n();
   const url = `${window.location.origin}/e/${project.slug}`;
   const onCopy = () => {
     navigator.clipboard.writeText(url);
-    toast.success("Lien copié");
+    toast.success(t("share_copied"));
   };
   return (
     <Modal onClose={onClose} testId="share-modal">
-      <div className="text-2xl font-medium tracking-tight">Partager «&nbsp;{project.name}&nbsp;»</div>
-      <p className="text-[#A1A1AA] mt-1 text-sm">Un scan, et l'expérience commence.</p>
+      <div className="text-2xl font-medium tracking-tight">{t("share_title")} «&nbsp;{project.name}&nbsp;»</div>
+      <p className="text-[#A1A1AA] mt-1 text-sm">{t("share_sub")}</p>
       <div className="mt-6 flex flex-col items-center">
         <div className="bg-white p-3 rounded-xl border border-[#26262C]">
-          <QRImage value={url} />
+          <QRImage value={url} size={208} />
         </div>
+        <DownloadQRButton value={url} name={`auralia-${project.slug}`} className="au-button-ghost mt-3 text-xs" data-testid="share-qr-download">
+          {t("share_download_qr")}
+        </DownloadQRButton>
       </div>
       <div className="mt-5">
-        <label className="label-eyebrow">Lien public</label>
+        <label className="label-eyebrow">{t("share_link")}</label>
         <div className="flex items-center gap-2 mt-2">
           <input readOnly value={url} className="au-input flex-1 text-xs font-mono" data-testid="share-url" />
-          <button onClick={onCopy} className="au-button-primary text-xs" data-testid="share-copy">Copier</button>
+          <button onClick={onCopy} className="au-button-primary text-xs" data-testid="share-copy">{t("share_copy")}</button>
         </div>
       </div>
     </Modal>
   );
-}
-
-// Inline QR via Google Chart-free, using qrcode.react if present, else simple iframe to chart
-import { QRCodeSVG } from "qrcode.react";
-export function QRImage({ value, size = 208 }) {
-  return <QRCodeSVG value={value} size={size} bgColor="#FFFFFF" fgColor="#0A0A0B" level="M" includeMargin={false} data-testid="share-qr-image" />;
 }
