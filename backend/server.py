@@ -1,89 +1,535 @@
-from fastapi import FastAPI, APIRouter
 from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
+from pathlib import Path
+ROOT_DIR = Path(__file__).parent
+load_dotenv(ROOT_DIR / ".env")
+
 import os
 import logging
-from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
 import uuid
-from datetime import datetime, timezone
+import secrets
+from datetime import datetime, timezone, timedelta
+from typing import List, Optional, Dict, Any
 
+import bcrypt
+import jwt
+import requests
+import qrcode
+from io import BytesIO
 
-ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
+from fastapi import FastAPI, APIRouter, Request, Response, HTTPException, Depends, UploadFile, File, Header, Query
+from fastapi.responses import StreamingResponse
+from starlette.middleware.cors import CORSMiddleware
+from motor.motor_asyncio import AsyncIOMotorClient
+from pydantic import BaseModel, Field, EmailStr
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+# ============== Config ==============
+MONGO_URL = os.environ["MONGO_URL"]
+DB_NAME = os.environ["DB_NAME"]
+JWT_SECRET = os.environ["JWT_SECRET"]
+JWT_ALGORITHM = "HS256"
+APP_NAME = os.environ.get("APP_NAME", "auralia")
+EMERGENT_LLM_KEY = os.environ.get("EMERGENT_LLM_KEY", "")
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:3000")
+STORAGE_URL = "https://integrations.emergentagent.com/objstore/api/v1/storage"
 
-# Create the main app without a prefix
-app = FastAPI()
+PLAN_LIMITS = {
+    "free": {"max_projects": 1, "max_points": 5, "max_languages": 1},
+    "premium": {"max_projects": 999, "max_points": 999, "max_languages": 20},
+}
 
-# Create a router with the /api prefix
+client = AsyncIOMotorClient(MONGO_URL)
+db = client[DB_NAME]
+
+app = FastAPI(title="Auralia API")
 api_router = APIRouter(prefix="/api")
 
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+logger = logging.getLogger("auralia")
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+# ============== Storage ==============
+storage_key: Optional[str] = None
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+def init_storage() -> Optional[str]:
+    global storage_key
+    if storage_key:
+        return storage_key
+    if not EMERGENT_LLM_KEY:
+        return None
+    try:
+        resp = requests.post(f"{STORAGE_URL}/init", json={"emergent_key": EMERGENT_LLM_KEY}, timeout=30)
+        resp.raise_for_status()
+        storage_key = resp.json()["storage_key"]
+        return storage_key
+    except Exception as e:
+        logger.error(f"Storage init failed: {e}")
+        return None
 
-# Add your routes to the router instead of directly to app
+def put_object(path: str, data: bytes, content_type: str) -> Dict[str, Any]:
+    key = init_storage()
+    if not key:
+        raise HTTPException(status_code=500, detail="Storage unavailable")
+    resp = requests.put(
+        f"{STORAGE_URL}/objects/{path}",
+        headers={"X-Storage-Key": key, "Content-Type": content_type},
+        data=data,
+        timeout=120,
+    )
+    resp.raise_for_status()
+    return resp.json()
+
+def get_object(path: str):
+    key = init_storage()
+    if not key:
+        raise HTTPException(status_code=500, detail="Storage unavailable")
+    resp = requests.get(
+        f"{STORAGE_URL}/objects/{path}",
+        headers={"X-Storage-Key": key},
+        timeout=60,
+    )
+    if resp.status_code == 404:
+        raise HTTPException(status_code=404, detail="File not found")
+    resp.raise_for_status()
+    return resp.content, resp.headers.get("Content-Type", "application/octet-stream")
+
+# ============== Auth helpers ==============
+def hash_password(password: str) -> str:
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+def verify_password(plain: str, hashed: str) -> bool:
+    try:
+        return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
+    except Exception:
+        return False
+
+def create_access_token(user_id: str, email: str) -> str:
+    payload = {
+        "sub": user_id,
+        "email": email,
+        "exp": datetime.now(timezone.utc) + timedelta(minutes=60 * 24),
+        "type": "access",
+    }
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+def create_refresh_token(user_id: str) -> str:
+    payload = {
+        "sub": user_id,
+        "exp": datetime.now(timezone.utc) + timedelta(days=7),
+        "type": "refresh",
+    }
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+def set_auth_cookies(response: Response, access: str, refresh: str):
+    response.set_cookie("access_token", access, httponly=True, secure=True, samesite="none", max_age=60 * 60 * 24, path="/")
+    response.set_cookie("refresh_token", refresh, httponly=True, secure=True, samesite="none", max_age=60 * 60 * 24 * 7, path="/")
+
+def clear_auth_cookies(response: Response):
+    response.delete_cookie("access_token", path="/")
+    response.delete_cookie("refresh_token", path="/")
+
+async def get_current_user(request: Request) -> Dict[str, Any]:
+    token = request.cookies.get("access_token")
+    if not token:
+        auth = request.headers.get("Authorization", "")
+        if auth.startswith("Bearer "):
+            token = auth[7:]
+    if not token:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        if payload.get("type") != "access":
+            raise HTTPException(status_code=401, detail="Invalid token")
+        user = await db.users.find_one({"id": payload["sub"]}, {"_id": 0, "password_hash": 0})
+        if not user:
+            raise HTTPException(status_code=401, detail="User not found")
+        return user
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token expired")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+# ============== Models ==============
+class RegisterIn(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=6)
+    name: Optional[str] = ""
+
+class LoginIn(BaseModel):
+    email: EmailStr
+    password: str
+
+class ForgotIn(BaseModel):
+    email: EmailStr
+
+class ResetIn(BaseModel):
+    token: str
+    password: str = Field(min_length=6)
+
+class TranslationIn(BaseModel):
+    language: str
+    name: Optional[str] = ""
+    description: Optional[str] = ""
+
+class ProjectIn(BaseModel):
+    name: str
+    description: Optional[str] = ""
+    cover_image: Optional[str] = ""
+    ambiance_audio: Optional[str] = ""
+    languages: List[str] = ["fr"]
+    translations: Optional[List[TranslationIn]] = []
+
+class PointTranslationIn(BaseModel):
+    language: str
+    title: Optional[str] = ""
+    description: Optional[str] = ""
+    audio_url: Optional[str] = ""
+
+class PointIn(BaseModel):
+    latitude: float
+    longitude: float
+    trigger_radius: int = 20
+    point_order: int = 0
+    translations: List[PointTranslationIn] = []
+
+# ============== Helpers ==============
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+def slugify(name: str) -> str:
+    base = "".join(c.lower() if c.isalnum() else "-" for c in name).strip("-")
+    return f"{base}-{secrets.token_hex(3)}" if base else secrets.token_hex(6)
+
+async def require_user(request: Request) -> Dict[str, Any]:
+    return await get_current_user(request)
+
+async def get_project_or_404(project_id: str, user_id: str) -> Dict[str, Any]:
+    project = await db.projects.find_one({"id": project_id, "user_id": user_id}, {"_id": 0})
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return project
+
+# ============== Auth Endpoints ==============
+@api_router.post("/auth/register")
+async def register(payload: RegisterIn, response: Response):
+    email = payload.email.lower()
+    if await db.users.find_one({"email": email}):
+        raise HTTPException(status_code=400, detail="Email already registered")
+    user = {
+        "id": str(uuid.uuid4()),
+        "email": email,
+        "name": payload.name or email.split("@")[0],
+        "password_hash": hash_password(payload.password),
+        "plan": "free",
+        "created_at": now_iso(),
+    }
+    await db.users.insert_one(user)
+    access = create_access_token(user["id"], email)
+    refresh = create_refresh_token(user["id"])
+    set_auth_cookies(response, access, refresh)
+    user_safe = {k: v for k, v in user.items() if k not in ("password_hash", "_id")}
+    return user_safe
+
+@api_router.post("/auth/login")
+async def login(payload: LoginIn, response: Response):
+    email = payload.email.lower()
+    user = await db.users.find_one({"email": email})
+    if not user or not verify_password(payload.password, user["password_hash"]):
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    access = create_access_token(user["id"], email)
+    refresh = create_refresh_token(user["id"])
+    set_auth_cookies(response, access, refresh)
+    user.pop("_id", None)
+    user.pop("password_hash", None)
+    return user
+
+@api_router.post("/auth/logout")
+async def logout(response: Response):
+    clear_auth_cookies(response)
+    return {"ok": True}
+
+@api_router.get("/auth/me")
+async def me(user=Depends(require_user)):
+    return user
+
+@api_router.post("/auth/forgot-password")
+async def forgot_password(payload: ForgotIn):
+    email = payload.email.lower()
+    user = await db.users.find_one({"email": email})
+    if user:
+        token = secrets.token_urlsafe(32)
+        await db.password_reset_tokens.insert_one({
+            "token": token,
+            "user_id": user["id"],
+            "expires_at": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+            "used": False,
+        })
+        link = f"{FRONTEND_URL}/reset-password?token={token}"
+        logger.info(f"Password reset link for {email}: {link}")
+    return {"ok": True}
+
+@api_router.post("/auth/reset-password")
+async def reset_password(payload: ResetIn):
+    record = await db.password_reset_tokens.find_one({"token": payload.token, "used": False})
+    if not record:
+        raise HTTPException(status_code=400, detail="Invalid or expired token")
+    expires = datetime.fromisoformat(record["expires_at"])
+    if expires < datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail="Token expired")
+    await db.users.update_one({"id": record["user_id"]}, {"$set": {"password_hash": hash_password(payload.password)}})
+    await db.password_reset_tokens.update_one({"token": payload.token}, {"$set": {"used": True}})
+    return {"ok": True}
+
+# ============== Projects ==============
+@api_router.get("/projects")
+async def list_projects(user=Depends(require_user)):
+    items = await db.projects.find({"user_id": user["id"]}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    for p in items:
+        count = await db.points.count_documents({"project_id": p["id"]})
+        p["points_count"] = count
+    return items
+
+@api_router.post("/projects")
+async def create_project(payload: ProjectIn, user=Depends(require_user)):
+    plan = user.get("plan", "free")
+    limits = PLAN_LIMITS[plan]
+    existing = await db.projects.count_documents({"user_id": user["id"]})
+    if existing >= limits["max_projects"]:
+        raise HTTPException(status_code=403, detail=f"Plan limit reached: {limits['max_projects']} project(s). Upgrade to Premium.")
+    if len(payload.languages) > limits["max_languages"]:
+        raise HTTPException(status_code=403, detail=f"Plan limit: {limits['max_languages']} language(s). Upgrade to Premium.")
+    project = {
+        "id": str(uuid.uuid4()),
+        "user_id": user["id"],
+        "slug": slugify(payload.name),
+        "name": payload.name,
+        "description": payload.description or "",
+        "cover_image": payload.cover_image or "",
+        "ambiance_audio": payload.ambiance_audio or "",
+        "languages": payload.languages,
+        "translations": [t.model_dump() for t in (payload.translations or [])],
+        "created_at": now_iso(),
+        "updated_at": now_iso(),
+    }
+    await db.projects.insert_one(project)
+    project.pop("_id", None)
+    project["points_count"] = 0
+    return project
+
+@api_router.get("/projects/{project_id}")
+async def get_project(project_id: str, user=Depends(require_user)):
+    project = await get_project_or_404(project_id, user["id"])
+    points = await db.points.find({"project_id": project_id}, {"_id": 0}).sort("point_order", 1).to_list(500)
+    project["points"] = points
+    return project
+
+@api_router.put("/projects/{project_id}")
+async def update_project(project_id: str, payload: ProjectIn, user=Depends(require_user)):
+    await get_project_or_404(project_id, user["id"])
+    plan = user.get("plan", "free")
+    limits = PLAN_LIMITS[plan]
+    if len(payload.languages) > limits["max_languages"]:
+        raise HTTPException(status_code=403, detail=f"Plan limit: {limits['max_languages']} language(s). Upgrade to Premium.")
+    update = {
+        "name": payload.name,
+        "description": payload.description or "",
+        "cover_image": payload.cover_image or "",
+        "ambiance_audio": payload.ambiance_audio or "",
+        "languages": payload.languages,
+        "translations": [t.model_dump() for t in (payload.translations or [])],
+        "updated_at": now_iso(),
+    }
+    await db.projects.update_one({"id": project_id}, {"$set": update})
+    return {"ok": True}
+
+@api_router.delete("/projects/{project_id}")
+async def delete_project(project_id: str, user=Depends(require_user)):
+    await get_project_or_404(project_id, user["id"])
+    await db.projects.delete_one({"id": project_id})
+    await db.points.delete_many({"project_id": project_id})
+    return {"ok": True}
+
+# ============== Points ==============
+@api_router.get("/projects/{project_id}/points")
+async def list_points(project_id: str, user=Depends(require_user)):
+    await get_project_or_404(project_id, user["id"])
+    points = await db.points.find({"project_id": project_id}, {"_id": 0}).sort("point_order", 1).to_list(500)
+    return points
+
+@api_router.post("/projects/{project_id}/points")
+async def create_point(project_id: str, payload: PointIn, user=Depends(require_user)):
+    await get_project_or_404(project_id, user["id"])
+    plan = user.get("plan", "free")
+    limits = PLAN_LIMITS[plan]
+    existing = await db.points.count_documents({"project_id": project_id})
+    if existing >= limits["max_points"]:
+        raise HTTPException(status_code=403, detail=f"Plan limit: {limits['max_points']} points. Upgrade to Premium.")
+    point = {
+        "id": str(uuid.uuid4()),
+        "project_id": project_id,
+        "latitude": payload.latitude,
+        "longitude": payload.longitude,
+        "trigger_radius": payload.trigger_radius,
+        "point_order": payload.point_order if payload.point_order else existing,
+        "translations": [t.model_dump() for t in payload.translations],
+        "created_at": now_iso(),
+    }
+    await db.points.insert_one(point)
+    point.pop("_id", None)
+    return point
+
+@api_router.put("/projects/{project_id}/points/{point_id}")
+async def update_point(project_id: str, point_id: str, payload: PointIn, user=Depends(require_user)):
+    await get_project_or_404(project_id, user["id"])
+    point = await db.points.find_one({"id": point_id, "project_id": project_id})
+    if not point:
+        raise HTTPException(status_code=404, detail="Point not found")
+    update = {
+        "latitude": payload.latitude,
+        "longitude": payload.longitude,
+        "trigger_radius": payload.trigger_radius,
+        "point_order": payload.point_order,
+        "translations": [t.model_dump() for t in payload.translations],
+    }
+    await db.points.update_one({"id": point_id}, {"$set": update})
+    return {"ok": True}
+
+@api_router.delete("/projects/{project_id}/points/{point_id}")
+async def delete_point(project_id: str, point_id: str, user=Depends(require_user)):
+    await get_project_or_404(project_id, user["id"])
+    await db.points.delete_one({"id": point_id, "project_id": project_id})
+    return {"ok": True}
+
+# ============== Upload ==============
+ALLOWED_AUDIO = {"audio/mpeg", "audio/mp3", "audio/wav", "audio/ogg", "audio/webm", "audio/x-m4a", "audio/mp4"}
+ALLOWED_IMAGE = {"image/jpeg", "image/png", "image/webp", "image/gif"}
+
+@api_router.post("/upload/audio")
+async def upload_audio(file: UploadFile = File(...), user=Depends(require_user)):
+    ct = file.content_type or "application/octet-stream"
+    if ct not in ALLOWED_AUDIO:
+        raise HTTPException(status_code=400, detail=f"Unsupported audio type: {ct}")
+    ext = (file.filename or "audio.mp3").split(".")[-1].lower()
+    path = f"{APP_NAME}/audio/{user['id']}/{uuid.uuid4()}.{ext}"
+    data = await file.read()
+    if len(data) > 25 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="File too large (max 25MB)")
+    result = put_object(path, data, ct)
+    await db.files.insert_one({
+        "id": str(uuid.uuid4()),
+        "user_id": user["id"],
+        "storage_path": result["path"],
+        "type": "audio",
+        "content_type": ct,
+        "size": result.get("size", len(data)),
+        "original_filename": file.filename,
+        "created_at": now_iso(),
+    })
+    return {"path": result["path"], "url": f"/api/files/{result['path']}"}
+
+@api_router.post("/upload/image")
+async def upload_image(file: UploadFile = File(...), user=Depends(require_user)):
+    ct = file.content_type or "application/octet-stream"
+    if ct not in ALLOWED_IMAGE:
+        raise HTTPException(status_code=400, detail=f"Unsupported image type: {ct}")
+    ext = (file.filename or "image.jpg").split(".")[-1].lower()
+    path = f"{APP_NAME}/images/{user['id']}/{uuid.uuid4()}.{ext}"
+    data = await file.read()
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="File too large (max 10MB)")
+    result = put_object(path, data, ct)
+    await db.files.insert_one({
+        "id": str(uuid.uuid4()),
+        "user_id": user["id"],
+        "storage_path": result["path"],
+        "type": "image",
+        "content_type": ct,
+        "size": result.get("size", len(data)),
+        "original_filename": file.filename,
+        "created_at": now_iso(),
+    })
+    return {"path": result["path"], "url": f"/api/files/{result['path']}"}
+
+@api_router.get("/files/{path:path}")
+async def download_file(path: str):
+    # Public file access (audios and covers used in shared visitor experience)
+    record = await db.files.find_one({"storage_path": path}, {"_id": 0})
+    if not record:
+        raise HTTPException(status_code=404, detail="File not found")
+    data, content_type = get_object(path)
+    return Response(content=data, media_type=record.get("content_type", content_type))
+
+# ============== Public Visitor ==============
+@api_router.get("/public/projects/{slug}")
+async def public_project(slug: str):
+    project = await db.projects.find_one({"slug": slug}, {"_id": 0, "user_id": 0})
+    if not project:
+        raise HTTPException(status_code=404, detail="Experience not found")
+    points = await db.points.find({"project_id": project["id"]}, {"_id": 0}).sort("point_order", 1).to_list(500)
+    project["points"] = points
+    return project
+
+@api_router.get("/projects/{project_id}/qr")
+async def project_qr(project_id: str, user=Depends(require_user)):
+    project = await get_project_or_404(project_id, user["id"])
+    public_url = f"{FRONTEND_URL}/e/{project['slug']}"
+    qr = qrcode.QRCode(version=1, box_size=10, border=2)
+    qr.add_data(public_url)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="#111111", back_color="#F5F5F0")
+    buf = BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return StreamingResponse(buf, media_type="image/png", headers={"X-Public-URL": public_url})
+
+@api_router.get("/projects/{project_id}/share")
+async def project_share(project_id: str, user=Depends(require_user)):
+    project = await get_project_or_404(project_id, user["id"])
+    return {"slug": project["slug"], "url": f"{FRONTEND_URL}/e/{project['slug']}"}
+
+# ============== Health ==============
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"service": "Auralia API", "status": "ok"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+# ============== Startup ==============
+@app.on_event("startup")
+async def startup():
+    init_storage()
+    await db.users.create_index("email", unique=True)
+    await db.users.create_index("id", unique=True)
+    await db.projects.create_index("id", unique=True)
+    await db.projects.create_index("slug", unique=True)
+    await db.projects.create_index("user_id")
+    await db.points.create_index("project_id")
+    await db.points.create_index("id", unique=True)
+    # Seed admin
+    admin_email = os.environ.get("ADMIN_EMAIL", "admin@auralia.app").lower()
+    admin_password = os.environ.get("ADMIN_PASSWORD", "Auralia2025!")
+    existing = await db.users.find_one({"email": admin_email})
+    if not existing:
+        await db.users.insert_one({
+            "id": str(uuid.uuid4()),
+            "email": admin_email,
+            "name": "Admin",
+            "password_hash": hash_password(admin_password),
+            "plan": "premium",
+            "role": "admin",
+            "created_at": now_iso(),
+        })
+        logger.info(f"Admin user seeded: {admin_email}")
+    elif not verify_password(admin_password, existing["password_hash"]):
+        await db.users.update_one({"email": admin_email}, {"$set": {"password_hash": hash_password(admin_password)}})
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+@app.on_event("shutdown")
+async def shutdown():
+    client.close()
 
-# Include the router in the main app
+# ============== Mount ==============
 app.include_router(api_router)
 
 app.add_middleware(
     CORSMiddleware,
+    allow_origins=[FRONTEND_URL, "http://localhost:3000"],
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
-
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    client.close()
