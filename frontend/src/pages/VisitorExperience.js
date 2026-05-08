@@ -1,48 +1,45 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useParams } from "react-router-dom";
-import { MapContainer, TileLayer, Marker, Circle, useMap } from "react-leaflet";
-import L from "leaflet";
+import { GoogleMap, useJsApiLoader, Marker, Circle } from "@react-google-maps/api";
 import { motion, AnimatePresence } from "framer-motion";
 import { Headphones, Play, Pause, MapPin, Check, Volume2, VolumeX, ArrowRight } from "lucide-react";
-import { api, fileUrl } from "../lib/api";
+import { getPublicProjectBySlug } from "../lib/db";
+import { publicUrl } from "../lib/supabase";
+import { langMeta } from "../lib/languages";
 
-const TILE_URL = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
-const TILE_ATTR = '&copy; OSM &copy; CARTO';
+const GOOGLE_MAPS_KEY = process.env.REACT_APP_GOOGLE_MAPS_API_KEY;
 
-const LANGUAGES = [
-  { code: "fr", label: "Français", flag: "FR" },
-  { code: "en", label: "English", flag: "EN" },
-  { code: "de", label: "Deutsch", flag: "DE" },
-  { code: "it", label: "Italiano", flag: "IT" },
+const DARK_MAP_STYLES = [
+  { elementType: "geometry", stylers: [{ color: "#0e0e11" }] },
+  { elementType: "labels.text.stroke", stylers: [{ color: "#0e0e11" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#71717a" }] },
+  { featureType: "administrative", elementType: "labels.text.fill", stylers: [{ color: "#a1a1aa" }] },
+  { featureType: "poi", elementType: "labels", stylers: [{ visibility: "off" }] },
+  { featureType: "poi.park", elementType: "geometry", stylers: [{ color: "#1c2620" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#1f1f23" }] },
+  { featureType: "road", elementType: "labels", stylers: [{ visibility: "simplified" }] },
+  { featureType: "transit", stylers: [{ visibility: "off" }] },
+  { featureType: "water", elementType: "geometry", stylers: [{ color: "#080809" }] },
 ];
 
-const visitedIcon = (n, visited) => L.divIcon({
-  html: `<div class="au-marker" style="opacity:${visited ? 0.55 : 1}; ${visited ? "background:#7F1D1D;" : ""}">${n}</div>`,
-  className: "au-marker-wrapper",
-  iconSize: [30, 30],
-  iconAnchor: [15, 15],
-});
+const MAP_OPTIONS = {
+  styles: DARK_MAP_STYLES,
+  disableDefaultUI: true,
+  zoomControl: false,
+  clickableIcons: false,
+  gestureHandling: "greedy",
+  backgroundColor: "#0a0a0b",
+};
 
-const userIcon = L.divIcon({
-  html: `<div class="au-marker-user"></div>`,
-  className: "au-user-wrapper",
-  iconSize: [16, 16],
-  iconAnchor: [8, 8],
-});
-
-function FollowUser({ position }) {
-  const map = useMap();
-  useEffect(() => { if (position) map.panTo(position, { animate: true, duration: 0.6 }); }, [position]);
-  return null;
-}
+const containerStyle = { width: "100%", height: "100%" };
 
 function distanceMeters(a, b) {
   if (!a || !b) return Infinity;
   const R = 6371000;
   const toRad = (d) => d * Math.PI / 180;
-  const dLat = toRad(b[0] - a[0]);
-  const dLon = toRad(b[1] - a[1]);
-  const lat1 = toRad(a[0]), lat2 = toRad(b[0]);
+  const dLat = toRad(b.lat - a.lat);
+  const dLon = toRad(b.lng - a.lng);
+  const lat1 = toRad(a.lat), lat2 = toRad(b.lat);
   const x = Math.sin(dLat/2)**2 + Math.sin(dLon/2)**2 * Math.cos(lat1) * Math.cos(lat2);
   return 2 * R * Math.asin(Math.sqrt(x));
 }
@@ -61,14 +58,16 @@ export default function VisitorExperience() {
   const audioRef = useRef(null);
   const ambianceRef = useRef(null);
   const watchIdRef = useRef(null);
+  const mapRef = useRef(null);
+
+  const { isLoaded: mapsLoaded } = useJsApiLoader({
+    googleMapsApiKey: GOOGLE_MAPS_KEY,
+    id: "auralia-google-maps",
+  });
 
   useEffect(() => {
-    api.get(`/public/projects/${slug}`)
-      .then(r => {
-        setProject(r.data);
-        const langs = r.data.languages || ["fr"];
-        setLanguage(langs[0]);
-      })
+    getPublicProjectBySlug(slug)
+      .then(d => { setProject(d); setLanguage(d.languages?.[0] || "fr"); })
       .catch(() => setError("Expérience introuvable"));
   }, [slug]);
 
@@ -76,12 +75,11 @@ export default function VisitorExperience() {
   const projectName = projectTr.name || project?.name;
   const projectDesc = projectTr.description || project?.description;
 
-  // GPS watch
   useEffect(() => {
     if (step !== "live") return;
     if (!navigator.geolocation) { setGpsError("Géolocalisation non supportée"); return; }
     watchIdRef.current = navigator.geolocation.watchPosition(
-      (pos) => { setUserPos([pos.coords.latitude, pos.coords.longitude]); setGpsError(null); },
+      (pos) => { setUserPos({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setGpsError(null); },
       (err) => setGpsError(err.message || "GPS refusé"),
       { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
     );
@@ -89,11 +87,10 @@ export default function VisitorExperience() {
   }, [step]);
 
   useEffect(() => {
-    if (!userPos || !project) return;
-    if (activePoint) return;
+    if (!userPos || !project || activePoint) return;
     for (const pt of project.points || []) {
       if (visited.has(pt.id)) continue;
-      const d = distanceMeters(userPos, [pt.latitude, pt.longitude]);
+      const d = distanceMeters(userPos, { lat: pt.latitude, lng: pt.longitude });
       if (d <= pt.trigger_radius) {
         setActivePoint(pt);
         setVisited(prev => new Set(prev).add(pt.id));
@@ -114,13 +111,34 @@ export default function VisitorExperience() {
   const allowGps = () => {
     if (!navigator.geolocation) { setGpsError("GPS non supporté"); setStep("live"); return; }
     navigator.geolocation.getCurrentPosition(
-      (pos) => { setUserPos([pos.coords.latitude, pos.coords.longitude]); setStep("live"); },
+      (pos) => { setUserPos({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setStep("live"); },
       (err) => { setGpsError(err.message || "Permission refusée"); setStep("live"); },
       { enableHighAccuracy: true, timeout: 15000 }
     );
   };
 
-  const closeActive = () => setActivePoint(null);
+  const onMapLoad = useCallback((map) => {
+    mapRef.current = map;
+    if (project?.points?.length > 0) {
+      if (project.points.length === 1) {
+        map.setCenter({ lat: project.points[0].latitude, lng: project.points[0].longitude });
+        map.setZoom(16);
+      } else {
+        const bounds = new window.google.maps.LatLngBounds();
+        project.points.forEach(p => bounds.extend({ lat: p.latitude, lng: p.longitude }));
+        map.fitBounds(bounds, 60);
+      }
+    } else if (userPos) {
+      map.setCenter(userPos);
+      map.setZoom(16);
+    }
+  }, [project, userPos]);
+
+  useEffect(() => {
+    if (mapRef.current && userPos) {
+      mapRef.current.panTo(userPos);
+    }
+  }, [userPos]);
 
   useEffect(() => {
     if (audioRef.current) audioRef.current.muted = muted;
@@ -137,11 +155,9 @@ export default function VisitorExperience() {
   );
   if (!project) return <div className="min-h-screen flex items-center justify-center bg-[#0A0A0B] text-[#71717A]" data-testid="visitor-loading">…</div>;
 
-  const center = project.points?.length ? [project.points[0].latitude, project.points[0].longitude] : [46.603354, 1.888334];
-
   return (
     <div className="min-h-screen bg-[#0A0A0B] text-[#F4F4F5]">
-      {project.ambiance_audio && <audio ref={ambianceRef} src={fileUrl(project.ambiance_audio)} preload="auto" />}
+      {project.ambiance_audio && <audio ref={ambianceRef} src={publicUrl(project.ambiance_audio)} preload="auto" />}
 
       <AnimatePresence mode="wait">
         {step === "welcome" && (
@@ -154,7 +170,7 @@ export default function VisitorExperience() {
             <div className="absolute inset-0">
               {project.cover_image ? (
                 <>
-                  <img src={fileUrl(project.cover_image)} alt="" className="w-full h-full object-cover" />
+                  <img src={publicUrl(project.cover_image)} alt="" className="w-full h-full object-cover" />
                   <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(10,10,11,0.3) 0%, rgba(10,10,11,0.95) 100%)" }} />
                 </>
               ) : (
@@ -180,11 +196,11 @@ export default function VisitorExperience() {
               {project.languages && project.languages.length > 1 && (
                 <div className="mb-4 flex flex-wrap gap-1.5 justify-center">
                   {project.languages.map(l => {
-                    const meta = LANGUAGES.find(x => x.code === l);
+                    const meta = langMeta(l);
                     return (
                       <button key={l} onClick={()=>setLanguage(l)} className={`px-3 py-1 rounded-md text-xs border transition-colors ${language === l ? "bg-white text-black border-white" : "border-white/20 text-white/80 hover:border-white/40"}`} data-testid={`visitor-lang-${l}`}>
-                        <span className="font-mono mr-1.5 opacity-60">{meta?.flag || l.toUpperCase()}</span>
-                        {meta?.label || l}
+                        <span className="font-mono mr-1.5 opacity-60">{meta.flag}</span>
+                        {meta.label}
                       </button>
                     );
                   })}
@@ -229,24 +245,53 @@ export default function VisitorExperience() {
             className="relative h-screen w-screen overflow-hidden"
             data-testid="visitor-live"
           >
-            <MapContainer
-              key={`visitor-map-${slug}`}
-              center={userPos || center}
-              zoom={16}
-              className="h-full w-full"
-              zoomControl={false}
-              attributionControl={false}
-            >
-              <TileLayer url={TILE_URL} attribution={TILE_ATTR} />
-              {project.points?.map((p, i) => (
-                <React.Fragment key={p.id}>
-                  <Marker position={[p.latitude, p.longitude]} icon={visitedIcon(i+1, visited.has(p.id))} />
-                  <Circle center={[p.latitude, p.longitude]} radius={p.trigger_radius} pathOptions={{ color: visited.has(p.id) ? "#7F1D1D" : "#B91C1C", fillColor: "#B91C1C", fillOpacity: 0.06, weight: 1 }} />
-                </React.Fragment>
-              ))}
-              {userPos && <Marker position={userPos} icon={userIcon} />}
-              {userPos && <FollowUser position={userPos} />}
-            </MapContainer>
+            {!mapsLoaded ? (
+              <div className="h-full w-full flex items-center justify-center bg-[#0E0E11] text-[#71717A] text-sm">Chargement…</div>
+            ) : (
+              <GoogleMap mapContainerStyle={containerStyle} options={MAP_OPTIONS} onLoad={onMapLoad}>
+                {project.points?.map((p, i) => (
+                  <React.Fragment key={p.id}>
+                    <Marker
+                      position={{ lat: p.latitude, lng: p.longitude }}
+                      label={{ text: String(i+1), color: "#FFFFFF", fontSize: "11px", fontWeight: "700" }}
+                      icon={{
+                        path: window.google?.maps.SymbolPath.CIRCLE,
+                        scale: 14,
+                        fillColor: visited.has(p.id) ? "#7F1D1D" : "#B91C1C",
+                        fillOpacity: visited.has(p.id) ? 0.6 : 1,
+                        strokeColor: "#0A0A0B",
+                        strokeWeight: 3,
+                      }}
+                    />
+                    <Circle
+                      center={{ lat: p.latitude, lng: p.longitude }}
+                      radius={p.trigger_radius}
+                      options={{
+                        strokeColor: visited.has(p.id) ? "#7F1D1D" : "#B91C1C",
+                        strokeOpacity: 0.5,
+                        strokeWeight: 1,
+                        fillColor: "#B91C1C",
+                        fillOpacity: 0.06,
+                        clickable: false,
+                      }}
+                    />
+                  </React.Fragment>
+                ))}
+                {userPos && (
+                  <Marker
+                    position={userPos}
+                    icon={{
+                      path: window.google?.maps.SymbolPath.CIRCLE,
+                      scale: 8,
+                      fillColor: "#38BDF8",
+                      fillOpacity: 1,
+                      strokeColor: "#0A0A0B",
+                      strokeWeight: 3,
+                    }}
+                  />
+                )}
+              </GoogleMap>
+            )}
 
             <div className="absolute top-0 left-0 right-0 p-3 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent text-white pointer-events-none">
               <div className="pointer-events-auto au-glass border border-[#26262C] rounded-lg px-3 py-2">
@@ -272,7 +317,7 @@ export default function VisitorExperience() {
                   language={language}
                   index={(project.points || []).findIndex(p => p.id === activePoint.id) + 1}
                   audioRef={audioRef}
-                  onClose={closeActive}
+                  onClose={()=>setActivePoint(null)}
                 />
               )}
             </AnimatePresence>
@@ -301,8 +346,7 @@ function PlayerSheet({ point, language, index, audioRef, onClose }) {
   const [duration, setDuration] = useState(0);
 
   useEffect(() => {
-    const a = audioRef.current;
-    if (!a) return;
+    const a = audioRef.current; if (!a) return;
     const onTime = () => { setProgress(a.currentTime); setDuration(a.duration || 0); };
     a.addEventListener("timeupdate", onTime);
     a.addEventListener("loadedmetadata", onTime);
@@ -334,7 +378,7 @@ function PlayerSheet({ point, language, index, audioRef, onClose }) {
       style={{ background: "rgba(10,10,11,0.92)", backdropFilter: "saturate(180%) blur(24px)" }}
       data-testid="visitor-player"
     >
-      {tr.audio_url && <audio ref={audioRef} src={fileUrl(tr.audio_url)} preload="auto" />}
+      {tr.audio_url && <audio ref={audioRef} src={publicUrl(tr.audio_url)} preload="auto" />}
       <div className="w-10 h-1 bg-white/15 rounded-full mx-auto mt-3" />
       <div className="px-5 pt-4 pb-7">
         <div className="flex items-start justify-between gap-3">

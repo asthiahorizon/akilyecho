@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { Plus, MapPin, Languages, Trash2, Edit3, Share2, Crown, X, Search, LayoutGrid, List, Folder } from "lucide-react";
 import NavBar from "../components/NavBar";
-import { api, fileUrl } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
+import { listProjects, createProject, deleteProject } from "../lib/db";
+import { publicUrl } from "../lib/supabase";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -17,32 +19,36 @@ export default function Dashboard() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [creating, setCreating] = useState(false);
-  const [view, setView] = useState("list"); // list | grid
+  const [view, setView] = useState("list");
   const [search, setSearch] = useState("");
 
   const load = async () => {
+    if (!user?.id) return;
     setLoading(true);
-    try {
-      const { data } = await api.get("/projects");
-      setProjects(data);
-    } catch { toast.error("Impossible de charger les projets"); }
+    try { setProjects(await listProjects(user.id)); }
+    catch (e) { toast.error(e.message || "Erreur"); }
     finally { setLoading(false); }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { if (user) load(); }, [user?.id]);
 
   const onCreate = async (e) => {
     e.preventDefault();
     if (!name.trim()) return;
     setCreating(true);
     try {
-      const { data } = await api.post("/projects", { name, description, languages: ["fr"], translations: [{ language: "fr", name, description }] });
+      const data = await createProject(user.id, user.plan, {
+        name,
+        description,
+        languages: ["fr"],
+        translations: [{ language: "fr", name, description }],
+      });
       toast.success("Expérience créée");
       setCreateOpen(false);
       setName(""); setDescription("");
       navigate(`/editor/${data.id}`);
     } catch (e) {
-      toast.error(e.response?.data?.detail || "Erreur de création");
+      toast.error(e.message || "Erreur de création");
     } finally { setCreating(false); }
   };
 
@@ -50,10 +56,10 @@ export default function Dashboard() {
     e?.stopPropagation();
     if (!window.confirm("Supprimer cette expérience ?")) return;
     try {
-      await api.delete(`/projects/${id}`);
+      await deleteProject(id);
       toast.success("Supprimée");
       setProjects(projects.filter(p => p.id !== id));
-    } catch { toast.error("Erreur"); }
+    } catch (e) { toast.error(e.message); }
   };
 
   const isPremium = user?.plan === "premium";
@@ -65,7 +71,6 @@ export default function Dashboard() {
       <NavBar />
 
       <div className="max-w-7xl mx-auto px-5 md:px-8 py-8 md:py-10">
-        {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-3">
@@ -81,7 +86,6 @@ export default function Dashboard() {
           </button>
         </div>
 
-        {/* Stats strip */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-[#26262C] border border-[#26262C] rounded-xl overflow-hidden mt-6">
           {[
             { l: "Expériences", v: projects.length, max: isPremium ? "∞" : "1" },
@@ -98,17 +102,10 @@ export default function Dashboard() {
           ))}
         </div>
 
-        {/* Toolbar */}
         <div className="flex items-center justify-between gap-3 mt-8">
           <div className="relative flex-1 max-w-md">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#71717A]" />
-            <input
-              value={search}
-              onChange={(e)=>setSearch(e.target.value)}
-              placeholder="Rechercher une expérience…"
-              className="au-input pl-9 text-sm"
-              data-testid="dashboard-search"
-            />
+            <input value={search} onChange={(e)=>setSearch(e.target.value)} placeholder="Rechercher une expérience…" className="au-input pl-9 text-sm" data-testid="dashboard-search" />
           </div>
           <div className="flex items-center bg-[#131316] border border-[#26262C] rounded-md p-0.5">
             <button onClick={()=>setView("list")} className={`p-1.5 rounded ${view === "list" ? "bg-[#26262C] text-white" : "text-[#71717A]"}`} data-testid="dashboard-view-list"><List size={14}/></button>
@@ -116,7 +113,6 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Content */}
         <div className="mt-5">
           {loading ? (
             <div className="text-[#71717A] py-20 text-center text-sm" data-testid="dashboard-loading">Chargement…</div>
@@ -145,29 +141,31 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <AnimatePresence>
-        {createOpen && (
-          <Modal onClose={()=>setCreateOpen(false)} testId="create-modal">
-            <div className="text-2xl font-medium tracking-tight">Nouvelle expérience</div>
-            <p className="text-[#A1A1AA] mt-1 text-sm">Donnez-lui un nom — vous pourrez tout modifier ensuite.</p>
-            <form onSubmit={onCreate} className="mt-6 space-y-4">
-              <div>
-                <label className="label-eyebrow">Nom</label>
-                <input value={name} onChange={(e)=>setName(e.target.value)} className="au-input mt-2" placeholder="Sentier des échos" required data-testid="create-project-name" />
-              </div>
-              <div>
-                <label className="label-eyebrow">Description (optionnelle)</label>
-                <textarea value={description} onChange={(e)=>setDescription(e.target.value)} className="au-input mt-2 min-h-[90px]" placeholder="Quelques mots pour présenter votre expérience…" data-testid="create-project-description" />
-              </div>
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button type="button" onClick={()=>setCreateOpen(false)} className="au-button-ghost" data-testid="create-project-cancel">Annuler</button>
-                <button type="submit" disabled={creating} className="au-button-primary" data-testid="create-project-submit">{creating ? "Création…" : "Créer"}</button>
-              </div>
-            </form>
-          </Modal>
-        )}
-        {shareOpen && <ShareModal project={shareOpen} onClose={()=>setShareOpen(null)} />}
-      </AnimatePresence>
+      <ModalPortal>
+        <AnimatePresence>
+          {createOpen && (
+            <Modal onClose={()=>setCreateOpen(false)} testId="create-modal">
+              <div className="text-2xl font-medium tracking-tight">Nouvelle expérience</div>
+              <p className="text-[#A1A1AA] mt-1 text-sm">Donnez-lui un nom — vous pourrez tout modifier ensuite.</p>
+              <form onSubmit={onCreate} className="mt-6 space-y-4">
+                <div>
+                  <label className="label-eyebrow">Nom</label>
+                  <input value={name} onChange={(e)=>setName(e.target.value)} className="au-input mt-2" placeholder="Sentier des échos" required data-testid="create-project-name" />
+                </div>
+                <div>
+                  <label className="label-eyebrow">Description (optionnelle)</label>
+                  <textarea value={description} onChange={(e)=>setDescription(e.target.value)} className="au-input mt-2 min-h-[90px]" placeholder="Quelques mots…" data-testid="create-project-description" />
+                </div>
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button type="button" onClick={()=>setCreateOpen(false)} className="au-button-ghost" data-testid="create-project-cancel">Annuler</button>
+                  <button type="submit" disabled={creating} className="au-button-primary" data-testid="create-project-submit">{creating ? "Création…" : "Créer"}</button>
+                </div>
+              </form>
+            </Modal>
+          )}
+          {shareOpen && <ShareModal project={shareOpen} onClose={()=>setShareOpen(null)} />}
+        </AnimatePresence>
+      </ModalPortal>
     </div>
   );
 }
@@ -178,7 +176,7 @@ function ListRow({ project, onShare, onDelete, navigate }) {
     <div onClick={goto} className="grid au-row text-sm cursor-pointer" style={{ gridTemplateColumns: "1fr 90px 80px 130px 130px" }} data-testid={`project-row-${project.id}`}>
       <div className="flex items-center gap-3 min-w-0">
         <div className="w-9 h-9 rounded-md bg-[#1A1A1E] border border-[#26262C] flex items-center justify-center text-[#B91C1C] flex-shrink-0 overflow-hidden">
-          {project.cover_image ? <img src={fileUrl(project.cover_image)} alt="" className="w-full h-full object-cover" /> : <Folder size={14}/>}
+          {project.cover_image ? <img src={publicUrl(project.cover_image)} alt="" className="w-full h-full object-cover" /> : <Folder size={14}/>}
         </div>
         <div className="min-w-0">
           <div className="font-medium truncate">{project.name}</div>
@@ -203,7 +201,7 @@ function GridCard({ project, onShare, onDelete }) {
       <Link to={`/editor/${project.id}`} className="block">
         <div className="h-36 bg-[#0E0E11] relative overflow-hidden">
           {project.cover_image ? (
-            <img src={fileUrl(project.cover_image)} alt="" className="w-full h-full object-cover opacity-90" />
+            <img src={publicUrl(project.cover_image)} alt="" className="w-full h-full object-cover opacity-90" />
           ) : (
             <div className="absolute inset-0 au-grid-bg opacity-50" />
           )}
@@ -219,9 +217,7 @@ function GridCard({ project, onShare, onDelete }) {
         <div className="text-xs text-[#71717A] mt-1 line-clamp-2 min-h-[32px]">{project.description || "Sans description"}</div>
         <div className="mt-3 text-[11px] text-[#52525B] font-mono">{new Date(project.created_at).toLocaleDateString("fr-FR")}</div>
         <div className="mt-3 flex items-center gap-1.5 pt-3 border-t border-[#26262C]">
-          <Link to={`/editor/${project.id}`} className="flex-1 au-button-soft text-xs py-1.5" data-testid={`edit-project-grid-${project.id}`}>
-            <Edit3 size={12}/> Éditer
-          </Link>
+          <Link to={`/editor/${project.id}`} className="flex-1 au-button-soft text-xs py-1.5"><Edit3 size={12}/> Éditer</Link>
           <button onClick={onShare} className="au-button-soft text-xs py-1.5 px-2.5"><Share2 size={12}/></button>
           <button onClick={onDelete} className="au-button-soft text-xs py-1.5 px-2.5 hover:!text-[#FCA5A5]"><Trash2 size={12}/></button>
         </div>
@@ -241,10 +237,15 @@ function EmptyState({ onCreate, hasProjects }) {
   );
 }
 
-function Modal({ children, onClose, testId }) {
+export function ModalPortal({ children }) {
+  if (typeof document === "undefined") return null;
+  return createPortal(children, document.body);
+}
+
+export function Modal({ children, onClose, testId }) {
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm px-4" onClick={onClose} data-testid={testId}>
-      <motion.div initial={{ y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 16, opacity: 0 }} className="bg-[#131316] rounded-2xl p-7 w-full max-w-lg relative border border-[#26262C]" onClick={(e)=>e.stopPropagation()}>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/75 backdrop-blur-sm px-4" onClick={onClose} data-testid={testId}>
+      <motion.div initial={{ y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 16, opacity: 0 }} className="bg-[#131316] rounded-2xl p-7 w-full max-w-lg relative border border-[#26262C] shadow-2xl max-h-[90vh] overflow-y-auto" onClick={(e)=>e.stopPropagation()}>
         <button onClick={onClose} className="absolute top-3 right-3 p-1.5 hover:bg-[#26262C] rounded-md text-[#A1A1AA]" data-testid="modal-close"><X size={16}/></button>
         {children}
       </motion.div>
@@ -253,33 +254,33 @@ function Modal({ children, onClose, testId }) {
 }
 
 function ShareModal({ project, onClose }) {
-  const [data, setData] = useState(null);
-  const qrUrl = `${process.env.REACT_APP_BACKEND_URL}/api/projects/${project.id}/qr`;
-
-  useEffect(() => { api.get(`/projects/${project.id}/share`).then(r => setData(r.data)); }, [project.id]);
-
+  const url = `${window.location.origin}/e/${project.slug}`;
   const onCopy = () => {
-    navigator.clipboard.writeText(data?.url || "");
+    navigator.clipboard.writeText(url);
     toast.success("Lien copié");
   };
-
   return (
     <Modal onClose={onClose} testId="share-modal">
       <div className="text-2xl font-medium tracking-tight">Partager «&nbsp;{project.name}&nbsp;»</div>
       <p className="text-[#A1A1AA] mt-1 text-sm">Un scan, et l'expérience commence.</p>
       <div className="mt-6 flex flex-col items-center">
-        <div className="bg-[#F4F4F5] p-3 rounded-xl border border-[#26262C]">
-          <img src={qrUrl} alt="QR Code" className="w-52 h-52" data-testid="share-qr-image" />
+        <div className="bg-white p-3 rounded-xl border border-[#26262C]">
+          <QRImage value={url} />
         </div>
-        <a href={qrUrl} download={`auralia-${project.slug}.png`} className="au-button-ghost mt-3 text-xs" data-testid="share-qr-download">Télécharger le QR</a>
       </div>
       <div className="mt-5">
         <label className="label-eyebrow">Lien public</label>
         <div className="flex items-center gap-2 mt-2">
-          <input readOnly value={data?.url || ""} className="au-input flex-1 text-xs font-mono" data-testid="share-url" />
+          <input readOnly value={url} className="au-input flex-1 text-xs font-mono" data-testid="share-url" />
           <button onClick={onCopy} className="au-button-primary text-xs" data-testid="share-copy">Copier</button>
         </div>
       </div>
     </Modal>
   );
+}
+
+// Inline QR via Google Chart-free, using qrcode.react if present, else simple iframe to chart
+import { QRCodeSVG } from "qrcode.react";
+export function QRImage({ value, size = 208 }) {
+  return <QRCodeSVG value={value} size={size} bgColor="#FFFFFF" fgColor="#0A0A0B" level="M" includeMargin={false} data-testid="share-qr-image" />;
 }
