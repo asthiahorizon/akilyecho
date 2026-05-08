@@ -2,12 +2,10 @@ import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
-import { Plus, MapPin, Languages, Trash2, Edit3, Share2, Crown, X } from "lucide-react";
+import { Plus, MapPin, Languages, Trash2, Edit3, Share2, Crown, X, Search, LayoutGrid, List, Folder } from "lucide-react";
 import NavBar from "../components/NavBar";
 import { api, fileUrl } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
-
-const PROJECT_PLACEHOLDER = "https://images.unsplash.com/photo-1749738994328-ddbe4a0a1420?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2ODl8MHwxfHNlYXJjaHwyfHxtaXN0eSUyMGZvcmVzdCUyMHBhdGglMjBuYXR1cmUlMjBsYW5kc2NhcGV8ZW58MHx8fHwxNzc4MjE1MzQ0fDA&ixlib=rb-4.1.0&q=85";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -15,19 +13,20 @@ export default function Dashboard() {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
-  const [shareOpen, setShareOpen] = useState(null); // project obj
+  const [shareOpen, setShareOpen] = useState(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [creating, setCreating] = useState(false);
+  const [view, setView] = useState("list"); // list | grid
+  const [search, setSearch] = useState("");
 
   const load = async () => {
     setLoading(true);
     try {
       const { data } = await api.get("/projects");
       setProjects(data);
-    } catch {
-      toast.error("Impossible de charger les projets");
-    } finally { setLoading(false); }
+    } catch { toast.error("Impossible de charger les projets"); }
+    finally { setLoading(false); }
   };
 
   useEffect(() => { load(); }, []);
@@ -47,7 +46,8 @@ export default function Dashboard() {
     } finally { setCreating(false); }
   };
 
-  const onDelete = async (id) => {
+  const onDelete = async (id, e) => {
+    e?.stopPropagation();
     if (!window.confirm("Supprimer cette expérience ?")) return;
     try {
       await api.delete(`/projects/${id}`);
@@ -57,121 +57,195 @@ export default function Dashboard() {
   };
 
   const isPremium = user?.plan === "premium";
+  const filtered = projects.filter(p => p.name.toLowerCase().includes(search.toLowerCase()));
+  const totalPoints = projects.reduce((s, p) => s + (p.points_count || 0), 0);
 
   return (
-    <div className="min-h-screen bg-[#F5F5F0]">
+    <div className="min-h-screen bg-[#0A0A0B] text-[#F4F4F5]">
       <NavBar />
 
-      <div className="max-w-7xl mx-auto px-6 md:px-12 lg:px-16 py-12 md:py-16">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div className="max-w-7xl mx-auto px-5 md:px-8 py-8 md:py-10">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <span className="label-eyebrow">Bienvenue {user?.name || ""}</span>
-            <h1 className="font-serif-display text-5xl md:text-6xl mt-3">Vos expériences</h1>
-            <p className="text-[#595959] mt-2">{projects.length} expérience{projects.length > 1 ? "s" : ""} · Plan {isPremium ? "Premium" : "Gratuit"}</p>
+            <div className="flex items-center gap-3">
+              <h1 className="text-2xl md:text-3xl font-medium tracking-tight">Studio</h1>
+              <span className={isPremium ? "au-chip au-chip-red" : "au-chip"} data-testid="dashboard-plan-badge">
+                {isPremium ? (<><Crown size={11}/> Premium</>) : "Gratuit"}
+              </span>
+            </div>
+            <p className="text-sm text-[#A1A1AA] mt-1">Bienvenue {user?.name || ""} · {projects.length} expérience{projects.length > 1 ? "s" : ""} · {totalPoints} point{totalPoints > 1 ? "s" : ""}</p>
           </div>
-          <div className="flex items-center gap-3">
-            <span className={isPremium ? "au-chip au-chip-gold" : "au-chip"} data-testid="dashboard-plan-badge">
-              {isPremium ? <><Crown size={12}/> Premium</> : "Gratuit"}
-            </span>
-            <button onClick={()=>setCreateOpen(true)} className="au-button-primary" data-testid="dashboard-new-project">
-              <Plus size={16}/> Nouvelle expérience
-            </button>
+          <button onClick={()=>setCreateOpen(true)} className="au-button-primary" data-testid="dashboard-new-project">
+            <Plus size={15}/> Nouvelle expérience
+          </button>
+        </div>
+
+        {/* Stats strip */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-[#26262C] border border-[#26262C] rounded-xl overflow-hidden mt-6">
+          {[
+            { l: "Expériences", v: projects.length, max: isPremium ? "∞" : "1" },
+            { l: "Points totaux", v: totalPoints, max: isPremium ? "∞" : `${projects.length * 5}` },
+            { l: "Plan", v: isPremium ? "Premium" : "Gratuit" },
+            { l: "Membre depuis", v: user?.created_at ? new Date(user.created_at).toLocaleDateString("fr-FR", { month: "short", year: "numeric" }) : "—" },
+          ].map((s, i) => (
+            <div key={i} className="bg-[#0A0A0B] p-4">
+              <div className="text-xs text-[#71717A]">{s.l}</div>
+              <div className="text-lg font-medium tracking-tight mt-1">
+                {s.v}{s.max && <span className="text-[#52525B] text-sm font-normal"> / {s.max}</span>}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Toolbar */}
+        <div className="flex items-center justify-between gap-3 mt-8">
+          <div className="relative flex-1 max-w-md">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#71717A]" />
+            <input
+              value={search}
+              onChange={(e)=>setSearch(e.target.value)}
+              placeholder="Rechercher une expérience…"
+              className="au-input pl-9 text-sm"
+              data-testid="dashboard-search"
+            />
+          </div>
+          <div className="flex items-center bg-[#131316] border border-[#26262C] rounded-md p-0.5">
+            <button onClick={()=>setView("list")} className={`p-1.5 rounded ${view === "list" ? "bg-[#26262C] text-white" : "text-[#71717A]"}`} data-testid="dashboard-view-list"><List size={14}/></button>
+            <button onClick={()=>setView("grid")} className={`p-1.5 rounded ${view === "grid" ? "bg-[#26262C] text-white" : "text-[#71717A]"}`} data-testid="dashboard-view-grid"><LayoutGrid size={14}/></button>
           </div>
         </div>
 
-        <div className="au-divider my-10" />
-
-        {loading ? (
-          <div className="text-[#595959]" data-testid="dashboard-loading">Chargement…</div>
-        ) : projects.length === 0 ? (
-          <EmptyState onCreate={()=>setCreateOpen(true)} />
-        ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6" data-testid="dashboard-projects-grid">
-            {projects.map((p) => (
-              <motion.div
-                key={p.id}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="au-card overflow-hidden flex flex-col"
-                data-testid={`project-card-${p.id}`}
-              >
-                <div className="h-44 bg-[#ECECE5] relative overflow-hidden">
-                  <img src={p.cover_image ? fileUrl(p.cover_image) : PROJECT_PLACEHOLDER} alt={p.name} className="w-full h-full object-cover" />
-                  <div className="absolute top-3 left-3 flex gap-2">
-                    <span className="au-chip backdrop-blur bg-white/70">
-                      <MapPin size={11}/> {p.points_count || 0}
-                    </span>
-                    <span className="au-chip backdrop-blur bg-white/70">
-                      <Languages size={11}/> {p.languages?.length || 1}
-                    </span>
-                  </div>
-                </div>
-                <div className="p-5 flex-1 flex flex-col">
-                  <div className="font-serif-display text-2xl">{p.name}</div>
-                  <div className="text-sm text-[#595959] mt-1 line-clamp-2 min-h-[40px]">{p.description || "Sans description"}</div>
-                  <div className="mt-3 text-xs text-[#595959]">Créée le {new Date(p.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</div>
-                  <div className="mt-5 flex items-center gap-2 pt-4 border-t border-[#E2E2D9]">
-                    <Link to={`/editor/${p.id}`} className="flex-1 au-button-ghost text-sm py-2" data-testid={`edit-project-${p.id}`}>
-                      <Edit3 size={14}/> Éditer
-                    </Link>
-                    <button onClick={()=>setShareOpen(p)} className="au-button-ghost text-sm py-2 px-3" title="Partager" data-testid={`share-project-${p.id}`}>
-                      <Share2 size={14}/>
-                    </button>
-                    <button onClick={()=>onDelete(p.id)} className="au-button-ghost text-sm py-2 px-3 hover:text-[#8C3A3A]" title="Supprimer" data-testid={`delete-project-${p.id}`}>
-                      <Trash2 size={14}/>
-                    </button>
-                  </div>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        )}
+        {/* Content */}
+        <div className="mt-5">
+          {loading ? (
+            <div className="text-[#71717A] py-20 text-center text-sm" data-testid="dashboard-loading">Chargement…</div>
+          ) : filtered.length === 0 ? (
+            <EmptyState onCreate={()=>setCreateOpen(true)} hasProjects={projects.length > 0} />
+          ) : view === "list" ? (
+            <div className="border border-[#26262C] rounded-xl overflow-hidden bg-[#131316]" data-testid="dashboard-projects-list">
+              <div className="grid au-row text-[11px] text-[#71717A] uppercase tracking-wider font-medium" style={{ gridTemplateColumns: "1fr 90px 80px 130px 130px" }}>
+                <div>Expérience</div>
+                <div>Points</div>
+                <div>Langues</div>
+                <div>Créée</div>
+                <div className="text-right">Actions</div>
+              </div>
+              {filtered.map((p) => (
+                <ListRow key={p.id} project={p} onShare={()=>setShareOpen(p)} onDelete={(e)=>onDelete(p.id, e)} navigate={navigate} />
+              ))}
+            </div>
+          ) : (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="dashboard-projects-grid">
+              {filtered.map((p) => (
+                <GridCard key={p.id} project={p} onShare={()=>setShareOpen(p)} onDelete={(e)=>onDelete(p.id, e)} />
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Create modal */}
       <AnimatePresence>
         {createOpen && (
           <Modal onClose={()=>setCreateOpen(false)} testId="create-modal">
-            <div className="font-serif-display text-3xl">Nouvelle expérience</div>
-            <p className="text-[#595959] mt-2 text-sm">Donnez-lui un nom — vous pourrez tout modifier ensuite.</p>
-            <form onSubmit={onCreate} className="mt-8 space-y-5">
+            <div className="text-2xl font-medium tracking-tight">Nouvelle expérience</div>
+            <p className="text-[#A1A1AA] mt-1 text-sm">Donnez-lui un nom — vous pourrez tout modifier ensuite.</p>
+            <form onSubmit={onCreate} className="mt-6 space-y-4">
               <div>
                 <label className="label-eyebrow">Nom</label>
                 <input value={name} onChange={(e)=>setName(e.target.value)} className="au-input mt-2" placeholder="Sentier des échos" required data-testid="create-project-name" />
               </div>
               <div>
                 <label className="label-eyebrow">Description (optionnelle)</label>
-                <textarea value={description} onChange={(e)=>setDescription(e.target.value)} className="au-input mt-2 min-h-[100px]" placeholder="Quelques mots pour présenter votre expérience…" data-testid="create-project-description" />
+                <textarea value={description} onChange={(e)=>setDescription(e.target.value)} className="au-input mt-2 min-h-[90px]" placeholder="Quelques mots pour présenter votre expérience…" data-testid="create-project-description" />
               </div>
-              <div className="flex items-center justify-end gap-3 pt-2">
+              <div className="flex items-center justify-end gap-2 pt-2">
                 <button type="button" onClick={()=>setCreateOpen(false)} className="au-button-ghost" data-testid="create-project-cancel">Annuler</button>
                 <button type="submit" disabled={creating} className="au-button-primary" data-testid="create-project-submit">{creating ? "Création…" : "Créer"}</button>
               </div>
             </form>
           </Modal>
         )}
-        {shareOpen && (
-          <ShareModal project={shareOpen} onClose={()=>setShareOpen(null)} />
-        )}
+        {shareOpen && <ShareModal project={shareOpen} onClose={()=>setShareOpen(null)} />}
       </AnimatePresence>
+    </div>
+  );
+}
+
+function ListRow({ project, onShare, onDelete, navigate }) {
+  const goto = () => navigate(`/editor/${project.id}`);
+  return (
+    <div onClick={goto} className="grid au-row text-sm cursor-pointer" style={{ gridTemplateColumns: "1fr 90px 80px 130px 130px" }} data-testid={`project-row-${project.id}`}>
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="w-9 h-9 rounded-md bg-[#1A1A1E] border border-[#26262C] flex items-center justify-center text-[#B91C1C] flex-shrink-0 overflow-hidden">
+          {project.cover_image ? <img src={fileUrl(project.cover_image)} alt="" className="w-full h-full object-cover" /> : <Folder size={14}/>}
+        </div>
+        <div className="min-w-0">
+          <div className="font-medium truncate">{project.name}</div>
+          <div className="text-xs text-[#71717A] truncate">{project.description || "Sans description"}</div>
+        </div>
+      </div>
+      <div className="text-[#D4D4D8] flex items-center gap-1.5 text-xs"><MapPin size={12} className="text-[#71717A]"/> {project.points_count || 0}</div>
+      <div className="text-[#D4D4D8] flex items-center gap-1.5 text-xs"><Languages size={12} className="text-[#71717A]"/> {project.languages?.length || 1}</div>
+      <div className="text-[#A1A1AA] text-xs">{new Date(project.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}</div>
+      <div className="flex items-center justify-end gap-1" onClick={(e)=>e.stopPropagation()}>
+        <button onClick={(e)=>{e.stopPropagation(); navigate(`/editor/${project.id}`);}} className="p-1.5 hover:bg-[#26262C] rounded-md text-[#A1A1AA] hover:text-white" title="Éditer" data-testid={`edit-project-${project.id}`}><Edit3 size={13}/></button>
+        <button onClick={(e)=>{e.stopPropagation(); onShare();}} className="p-1.5 hover:bg-[#26262C] rounded-md text-[#A1A1AA] hover:text-white" title="Partager" data-testid={`share-project-${project.id}`}><Share2 size={13}/></button>
+        <button onClick={onDelete} className="p-1.5 hover:bg-[#26262C] rounded-md text-[#A1A1AA] hover:text-[#FCA5A5]" title="Supprimer" data-testid={`delete-project-${project.id}`}><Trash2 size={13}/></button>
+      </div>
+    </div>
+  );
+}
+
+function GridCard({ project, onShare, onDelete }) {
+  return (
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="au-card overflow-hidden flex flex-col" data-testid={`project-card-${project.id}`}>
+      <Link to={`/editor/${project.id}`} className="block">
+        <div className="h-36 bg-[#0E0E11] relative overflow-hidden">
+          {project.cover_image ? (
+            <img src={fileUrl(project.cover_image)} alt="" className="w-full h-full object-cover opacity-90" />
+          ) : (
+            <div className="absolute inset-0 au-grid-bg opacity-50" />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#0A0A0B]" />
+          <div className="absolute top-2.5 left-2.5 flex gap-1.5">
+            <span className="au-chip backdrop-blur bg-black/50 border-white/10 text-white"><MapPin size={10}/> {project.points_count || 0}</span>
+            <span className="au-chip backdrop-blur bg-black/50 border-white/10 text-white"><Languages size={10}/> {project.languages?.length || 1}</span>
+          </div>
+        </div>
+      </Link>
+      <div className="p-4 flex-1 flex flex-col">
+        <div className="font-medium truncate">{project.name}</div>
+        <div className="text-xs text-[#71717A] mt-1 line-clamp-2 min-h-[32px]">{project.description || "Sans description"}</div>
+        <div className="mt-3 text-[11px] text-[#52525B] font-mono">{new Date(project.created_at).toLocaleDateString("fr-FR")}</div>
+        <div className="mt-3 flex items-center gap-1.5 pt-3 border-t border-[#26262C]">
+          <Link to={`/editor/${project.id}`} className="flex-1 au-button-soft text-xs py-1.5" data-testid={`edit-project-grid-${project.id}`}>
+            <Edit3 size={12}/> Éditer
+          </Link>
+          <button onClick={onShare} className="au-button-soft text-xs py-1.5 px-2.5"><Share2 size={12}/></button>
+          <button onClick={onDelete} className="au-button-soft text-xs py-1.5 px-2.5 hover:!text-[#FCA5A5]"><Trash2 size={12}/></button>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+function EmptyState({ onCreate, hasProjects }) {
+  return (
+    <div className="text-center py-20 border border-dashed border-[#26262C] rounded-xl bg-[#131316]" data-testid="dashboard-empty">
+      <div className="w-12 h-12 rounded-full bg-[#1A1A1E] border border-[#26262C] flex items-center justify-center text-[#B91C1C] mx-auto"><Plus size={20}/></div>
+      <div className="mt-5 text-xl font-medium tracking-tight">{hasProjects ? "Aucun résultat" : "Le silence avant l'histoire"}</div>
+      <p className="text-[#A1A1AA] text-sm mt-2 max-w-md mx-auto">{hasProjects ? "Aucune expérience ne correspond à votre recherche." : "Créez votre premier parcours immersif en moins de 5 minutes."}</p>
+      {!hasProjects && <button onClick={onCreate} className="au-button-primary mt-6" data-testid="dashboard-empty-cta"><Plus size={14}/> Créer ma première expérience</button>}
     </div>
   );
 }
 
 function Modal({ children, onClose, testId }) {
   return (
-    <motion.div
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#11111199] backdrop-blur-sm px-4"
-      onClick={onClose}
-      data-testid={testId}
-    >
-      <motion.div
-        initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }}
-        className="bg-[#F5F5F0] rounded-3xl p-8 md:p-10 w-full max-w-lg relative border border-[#E2E2D9]"
-        onClick={(e)=>e.stopPropagation()}
-      >
-        <button onClick={onClose} className="absolute top-4 right-4 p-2 hover:bg-black/5 rounded-full" data-testid="modal-close"><X size={18}/></button>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm px-4" onClick={onClose} data-testid={testId}>
+      <motion.div initial={{ y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 16, opacity: 0 }} className="bg-[#131316] rounded-2xl p-7 w-full max-w-lg relative border border-[#26262C]" onClick={(e)=>e.stopPropagation()}>
+        <button onClick={onClose} className="absolute top-3 right-3 p-1.5 hover:bg-[#26262C] rounded-md text-[#A1A1AA]" data-testid="modal-close"><X size={16}/></button>
         {children}
       </motion.div>
     </motion.div>
@@ -182,9 +256,7 @@ function ShareModal({ project, onClose }) {
   const [data, setData] = useState(null);
   const qrUrl = `${process.env.REACT_APP_BACKEND_URL}/api/projects/${project.id}/qr`;
 
-  useEffect(() => {
-    api.get(`/projects/${project.id}/share`).then(r => setData(r.data));
-  }, [project.id]);
+  useEffect(() => { api.get(`/projects/${project.id}/share`).then(r => setData(r.data)); }, [project.id]);
 
   const onCopy = () => {
     navigator.clipboard.writeText(data?.url || "");
@@ -193,31 +265,21 @@ function ShareModal({ project, onClose }) {
 
   return (
     <Modal onClose={onClose} testId="share-modal">
-      <div className="font-serif-display text-3xl">Partager «&nbsp;{project.name}&nbsp;»</div>
-      <p className="text-[#595959] mt-2 text-sm">Un scan, et l'expérience commence.</p>
-      <div className="mt-8 flex flex-col items-center">
-        <div className="bg-white p-4 rounded-2xl border border-[#E2E2D9]">
-          <img src={qrUrl} alt="QR Code" className="w-56 h-56" data-testid="share-qr-image" />
+      <div className="text-2xl font-medium tracking-tight">Partager «&nbsp;{project.name}&nbsp;»</div>
+      <p className="text-[#A1A1AA] mt-1 text-sm">Un scan, et l'expérience commence.</p>
+      <div className="mt-6 flex flex-col items-center">
+        <div className="bg-[#F4F4F5] p-3 rounded-xl border border-[#26262C]">
+          <img src={qrUrl} alt="QR Code" className="w-52 h-52" data-testid="share-qr-image" />
         </div>
-        <a href={qrUrl} download={`auralia-${project.slug}.png`} className="au-button-ghost mt-4 text-sm" data-testid="share-qr-download">Télécharger le QR</a>
+        <a href={qrUrl} download={`auralia-${project.slug}.png`} className="au-button-ghost mt-3 text-xs" data-testid="share-qr-download">Télécharger le QR</a>
       </div>
-      <div className="mt-6">
+      <div className="mt-5">
         <label className="label-eyebrow">Lien public</label>
         <div className="flex items-center gap-2 mt-2">
-          <input readOnly value={data?.url || ""} className="au-input flex-1 text-sm" data-testid="share-url" />
-          <button onClick={onCopy} className="au-button-primary text-sm" data-testid="share-copy">Copier</button>
+          <input readOnly value={data?.url || ""} className="au-input flex-1 text-xs font-mono" data-testid="share-url" />
+          <button onClick={onCopy} className="au-button-primary text-xs" data-testid="share-copy">Copier</button>
         </div>
       </div>
     </Modal>
-  );
-}
-
-function EmptyState({ onCreate }) {
-  return (
-    <div className="text-center py-24 border border-dashed border-[#E2E2D9] rounded-3xl bg-white" data-testid="dashboard-empty">
-      <div className="font-serif-display text-4xl">Le silence avant l'histoire.</div>
-      <p className="text-[#595959] mt-3 max-w-md mx-auto">Aucune expérience pour l'instant. Créez votre premier parcours immersif en moins de 5 minutes.</p>
-      <button onClick={onCreate} className="au-button-primary mt-8" data-testid="dashboard-empty-cta"><Plus size={16}/> Créer ma première expérience</button>
-    </div>
   );
 }

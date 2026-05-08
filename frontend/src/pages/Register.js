@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
+import { ArrowRight } from "lucide-react";
 import Logo from "../components/Logo";
 import { useAuth } from "../context/AuthContext";
 
@@ -19,23 +20,26 @@ export default function Register() {
     setLoading(true);
     const res = await register(email, password, name);
     setLoading(false);
-    if (res.ok) {
-      toast.success("Bienvenue chez Auralia");
-      navigate("/dashboard");
-    } else {
-      toast.error(res.error);
-    }
+    if (res.ok) { toast.success("Bienvenue chez Auralia"); navigate("/dashboard"); }
+    else toast.error(res.error);
   };
 
   return (
-    <div className="min-h-screen grid md:grid-cols-2">
-      <div className="flex items-center justify-center px-6 py-12 bg-[#F5F5F0] order-2 md:order-1">
-        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="w-full max-w-md">
-          <Link to="/"><Logo /></Link>
-          <h1 className="font-serif-display text-4xl mt-12">Créez votre studio.</h1>
-          <p className="text-[#595959] mt-2">Gratuit. Sans carte bancaire.</p>
+    <div className="min-h-screen relative overflow-hidden bg-[#0A0A0B]">
+      <div className="absolute inset-0 au-glow-red pointer-events-none" />
+      <div className="absolute inset-0 au-grid-bg opacity-40 pointer-events-none" />
+      <div className="relative min-h-screen flex items-center justify-center px-5 py-12">
+        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="w-full max-w-md">
+          <Link to="/"><Logo size={20} /></Link>
+          <div className="mt-12">
+            <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full border border-[#26262C] bg-[#131316] text-[11px] text-[#A1A1AA]">
+              <span className="au-dot" /> Gratuit · sans carte bancaire
+            </div>
+            <h1 className="mt-5 text-3xl md:text-4xl font-medium tracking-tight">Créez votre studio.</h1>
+            <p className="text-[#A1A1AA] mt-2 text-sm">Première expérience publiée en moins de 5 minutes.</p>
+          </div>
 
-          <form onSubmit={onSubmit} className="mt-10 space-y-5">
+          <form onSubmit={onSubmit} className="mt-8 space-y-4 au-card-elevated p-7">
             <div>
               <label className="label-eyebrow">Nom</label>
               <input value={name} onChange={(e)=>setName(e.target.value)} className="au-input mt-2" placeholder="Votre nom" data-testid="register-name" />
@@ -49,24 +53,15 @@ export default function Register() {
               <input type="password" required minLength={6} value={password} onChange={(e)=>setPassword(e.target.value)} className="au-input mt-2" placeholder="6 caractères minimum" data-testid="register-password" />
             </div>
             <button type="submit" disabled={loading} className="au-button-primary w-full" data-testid="register-submit">
-              {loading ? "Création…" : "Créer mon compte"}
+              {loading ? "Création…" : (<>Créer mon compte <ArrowRight size={14}/></>)}
             </button>
           </form>
 
-          <p className="text-sm text-[#595959] mt-8">
+          <p className="text-sm text-[#A1A1AA] mt-6 text-center">
             Déjà un compte&nbsp;?{" "}
-            <Link to="/login" className="text-[#111] underline underline-offset-4" data-testid="register-login-link">Se connecter</Link>
+            <Link to="/login" className="text-white underline underline-offset-4 decoration-[#B91C1C]/50" data-testid="register-login-link">Se connecter</Link>
           </p>
         </motion.div>
-      </div>
-
-      <div className="relative hidden md:block order-1 md:order-2">
-        <img src="https://images.unsplash.com/photo-1763202367778-23a718c8576a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2ODl8MHwxfHNlYXJjaHwzfHxtaXN0eSUyMGZvcmVzdCUyMHBhdGglMjBuYXR1cmUlMjBsYW5kc2NhcGV8ZW58MHx8fHwxNzc4MjE1MzQ0fDA&ixlib=rb-4.1.0&q=85" alt="Forêt" className="absolute inset-0 w-full h-full object-cover" />
-        <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(17,17,17,0.4), rgba(17,17,17,0.7))" }} />
-        <div className="absolute bottom-12 left-12 right-12 text-white">
-          <span className="label-eyebrow text-white/70">Sans installation</span>
-          <p className="font-serif-display text-4xl mt-4 leading-tight">Vos visiteurs scannent. <em className="italic">Le monde s'éveille.</em></p>
-        </div>
       </div>
     </div>
   );

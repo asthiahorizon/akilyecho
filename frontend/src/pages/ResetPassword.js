@@ -23,19 +23,22 @@ export default function ResetPassword() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#F5F5F0] px-6">
-      <div className="w-full max-w-md">
-        <Link to="/"><Logo /></Link>
-        <h1 className="font-serif-display text-4xl mt-12">Nouveau mot de passe</h1>
-        <form onSubmit={onSubmit} className="mt-10 space-y-5">
-          <div>
-            <label className="label-eyebrow">Nouveau mot de passe</label>
-            <input type="password" required minLength={6} value={password} onChange={(e)=>setPassword(e.target.value)} className="au-input mt-2" data-testid="reset-password" />
-          </div>
-          <button type="submit" disabled={loading || !token} className="au-button-primary w-full" data-testid="reset-submit">
-            {loading ? "Mise à jour…" : "Réinitialiser"}
-          </button>
-        </form>
+    <div className="min-h-screen relative bg-[#0A0A0B] overflow-hidden">
+      <div className="absolute inset-0 au-glow-red pointer-events-none" />
+      <div className="relative min-h-screen flex items-center justify-center px-5 py-12">
+        <div className="w-full max-w-md">
+          <Link to="/"><Logo size={20} /></Link>
+          <h1 className="text-3xl md:text-4xl font-medium tracking-tight mt-12">Nouveau mot de passe</h1>
+          <form onSubmit={onSubmit} className="mt-8 space-y-4 au-card-elevated p-7">
+            <div>
+              <label className="label-eyebrow">Nouveau mot de passe</label>
+              <input type="password" required minLength={6} value={password} onChange={(e)=>setPassword(e.target.value)} className="au-input mt-2" data-testid="reset-password" />
+            </div>
+            <button type="submit" disabled={loading || !token} className="au-button-primary w-full" data-testid="reset-submit">
+              {loading ? "Mise à jour…" : "Réinitialiser"}
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );
