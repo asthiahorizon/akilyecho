@@ -1,0 +1,89 @@
+{
+  "theme": "LIGHT",
+  "archetype": "1 (Organic & Earthy)",
+  "domain": "Geolocation-based immersive audio experiences, nature, tourism.",
+  "design_philosophy": {
+    "emotion": "Emotional, immersive, minimalist, elegant. Combines nature with premium technology.",
+    "inspirations": ["Apple", "Airbnb", "Notion", "Patagonia", "Aesop"],
+    "rules": [
+      "Generous spacing: Use p-8 to p-24 for breathing room.",
+      "Typography: Elegant serif for headings, clean sans-serif for UI (NO Inter/Roboto).",
+      "Colors: High contrast utilizing deep black, off-white, and forest green.",
+      "Layout: Asymmetric grids for marketing, strict clean grids for dashboard.",
+      "Motion: Fluid, elegant transitions. Not bouncy or overly playful."
+    ]
+  },
+  "typography": {
+    "heading_font": "Cormorant Garamond",
+    "heading_fallback": "serif",
+    "ui_font": "Outfit",
+    "ui_fallback": "sans-serif",
+    "sizing": {
+      "h1": "text-5xl md:text-6xl lg:text-7xl tracking-tight font-light",
+      "h2": "text-3xl md:text-4xl tracking-tight font-medium",
+      "h3": "text-2xl font-medium",
+      "body": "text-base leading-relaxed text-[#595959]",
+      "labels": "text-xs tracking-[0.2em] uppercase text-[#595959]"
+    }
+  },
+  "color_palette": {
+    "primary": "#2E4A3D",
+    "primary_hover": "#21362C",
+    "background": "#F5F5F0",
+    "surface": "#FFFFFF",
+    "text_primary": "#111111",
+    "text_secondary": "#595959",
+    "accent_premium": "#D4AF37",
+    "border": "#E2E2D9",
+    "error": "#8C3A3A",
+    "success": "#3D5A45"
+  },
+  "spacing_and_layout": {
+    "container_padding": "px-6 md:px-12 lg:px-24",
+    "section_spacing": "py-20 md:py-32",
+    "border_radius": "rounded-2xl for cards, rounded-full for primary buttons"
+  },
+  "surface_strategies": {
+    "marketing_header": "Glassmorphism: backdrop-blur-xl bg-[#F5F5F0]/70 border-b border-[#111111]/5",
+    "dashboard_cards": "Flat solid: bg-white border border-[#E2E2D9] shadow-sm, no heavy drop shadows",
+    "visitor_player_sheet": "Apple Music style: backdrop-blur-2xl bg-white/80 rounded-t-3xl border-t border-white/40 shadow-[0_-8px_32px_rgba(0,0,0,0.05)]"
+  },
+  "component_guidelines": {
+    "buttons": "Primary: bg-[#111111] text-[#F5F5F0] rounded-full hover:bg-[#2E4A3D]. Premium CTA: bg-[#2E4A3D] text-[#FFFFFF] hover:bg-[#21362C].",
+    "forms": "Shadcn inputs customized: rounded-lg border-[#E2E2D9] bg-white focus:ring-[#2E4A3D].",
+    "map": "Leaflet. Minimalist tile layer (e.g., CartoDB light_all). Custom SVG markers in #2E4A3D.",
+    "tabs": "Minimalist underline style, no bulky pill backgrounds."
+  },
+  "image_urls": [
+    {
+      "category": "hero_background",
+      "url": "https://images.unsplash.com/photo-1763202367778-23a718c8576a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2ODl8MHwxfHNlYXJjaHwzfHxtaXN0eSUyMGZvcmVzdCUyMHBhdGglMjBuYXR1cmUlMjBsYW5kc2NhcGV8ZW58MHx8fHwxNzc4MjE1MzQ0fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Misty pine forest path. Use as landing page immersive hero background. Apply black/30 overlay for text contrast."
+    },
+    {
+      "category": "visitor_experience_cover",
+      "url": "https://images.unsplash.com/photo-1637279885437-41ab93aa1bf2?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2MTJ8MHwxfHNlYXJjaHwyfHxwZXJzb24lMjBsaXN0ZW5pbmclMjB0byUyMGhlYWRwaG9uZXMlMjBpbiUyMG5hdHVyZSUyMG91dGRvb3J8ZW58MHx8fHwxNzc4MjE1MzQ0fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Man with headphones on a dirt road. Use in the 'How it Works' section or as the cover for the visitor app."
+    },
+    {
+      "category": "project_cover_placeholder",
+      "url": "https://images.unsplash.com/photo-1749738994328-ddbe4a0a1420?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2ODl8MHwxfHNlYXJjaHwyfHxtaXN0eSUyMGZvcmVzdCUyMHBhdGglMjBuYXR1cmUlMjBsYW5kc2NhcGV8ZW58MHx8fHwxNzc4MjE1MzQ0fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Forest path covered in leaves. Use as a placeholder cover image for projects in the dashboard."
+    }
+  ],
+  "instructions_to_main_agent": {
+    "tech_stack": "React (CRA, .js files ONLY, NO .tsx), TailwindCSS, Shadcn UI, Framer Motion, Leaflet.",
+    "testing": "CRITICAL: All interactive elements (buttons, inputs, links, tabs) MUST have a `data-testid` attribute (e.g., data-testid='login-submit-button').",
+    "pages_to_build": [
+      "Landing Page: Hero with background image, features, examples, CTA.",
+      "Auth: Login, Register, Forgot Password.",
+      "Dashboard: List of projects (cards with image, name, points, languages), Free/Premium badges.",
+      "Project Editor: Fullscreen Leaflet map, left sidebar for project list/settings, right panel for selected point (audio upload, radius slider, translation tabs).",
+      "QR Code Modal: Shareable public link and QR download.",
+      "Visitor Experience Page: Mobile-first. Cover -> Begin -> Location Auth -> Minimal map with real-time tracking -> Apple Music style audio bottom sheet triggered by GPS."
+    ],
+    "shadcn_customization": "Do NOT use default Shadcn styles. Override border-radius, spacing, and colors to match the design system. Remove the 'Vercel' tech look.",
+    "map_implementation": "Use `react-leaflet`. Use an elegant light tile layer like `https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png`. Do not use Mapbox.",
+    "animations": "Use Framer Motion for the visitor bottom sheet (`drag='y'`, `dragConstraints`, spring physics) and page transitions."
+  }
+}
