@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { GoogleMap, useJsApiLoader, Marker, Circle } from "@react-google-maps/api";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
-import { ArrowLeft, Trash2, Upload, Music, Image as ImageIcon, Share2, Languages as LangIcon, X, Settings2, Plus, Search, Check, Lock, Sparkles, Download } from "lucide-react";
+import { ArrowLeft, Trash2, Upload, Music, Image as ImageIcon, Share2, Languages as LangIcon, X, Settings2, Plus, Search, Check, Lock, Sparkles, Download, Leaf, Home, Compass, Moon, Sun, BookOpen } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { getProject, updateProject, createPoint, updatePoint as savePoint, deletePoint, uploadFile, planFor } from "../lib/db";
 import { publicUrl } from "../lib/supabase";
@@ -341,6 +341,8 @@ export default function ProjectEditor() {
             <div className="grid grid-cols-2 gap-1.5">
               {AMBIANCE_PRESETS.map(preset => {
                 const active = project.ambiance_audio === preset.url;
+                const iconMap = { Leaf, Home, Compass, Moon };
+                const Icon = iconMap[preset.hint] || Music;
                 return (
                   <button
                     key={preset.id}
@@ -348,7 +350,7 @@ export default function ProjectEditor() {
                     className={`px-2 py-2 rounded-md text-[11px] border transition-all flex items-center gap-1.5 ${active ? "bg-[#6366F1]/20 text-white border-[#6366F1]/60 shadow-[0_0_0_1px_rgba(99,102,241,0.3)]" : "bg-[var(--au-surface)] text-[var(--au-ink-soft)] border-white/[0.05] hover:border-[#6366F1]/30 hover:text-white"}`}
                     data-testid={`editor-ambiance-preset-${preset.id}`}
                   >
-                    <span>{preset.hint}</span>
+                    <Icon size={12} className="opacity-80 flex-shrink-0"/>
                     <span className="truncate">{presetLabel(preset, lang)}</span>
                     {active && <Check size={10} className="ml-auto text-[#A5B4FC] flex-shrink-0"/>}
                   </button>
@@ -497,11 +499,16 @@ function PointPanel({ point, project, index, activeLang, setActiveLang, onUpdate
   const [aiText, setAiText] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const projectLangs = project.languages.map(l => langMeta(l));
+  const VoiceIcon = ({ name, size = 12 }) => {
+    const map = { Sparkles, Sun, Moon, BookOpen };
+    const Cmp = map[name] || Sparkles;
+    return <Cmp size={size} className="text-current opacity-80" />;
+  };
   const TTS_VOICES = [
-    { id: "nova", label: t("ai_voice_nova"), hint: "✨" },
-    { id: "shimmer", label: t("ai_voice_shimmer"), hint: "🌅" },
-    { id: "onyx", label: t("ai_voice_onyx"), hint: "🌑" },
-    { id: "fable", label: t("ai_voice_fable"), hint: "📖" },
+    { id: "nova", label: t("ai_voice_nova"), icon: "Sparkles" },
+    { id: "shimmer", label: t("ai_voice_shimmer"), icon: "Sun" },
+    { id: "onyx", label: t("ai_voice_onyx"), icon: "Moon" },
+    { id: "fable", label: t("ai_voice_fable"), icon: "BookOpen" },
   ];
 
   // When opening the AI panel, prefill the text with the current translation description (or title)
@@ -613,7 +620,7 @@ function PointPanel({ point, project, index, activeLang, setActiveLang, onUpdate
                       className={`px-2 py-1.5 rounded-md text-[11px] border transition-colors flex items-center gap-1.5 ${aiVoice === v.id ? "bg-[#6366F1]/25 text-white border-[#6366F1]/60" : "bg-[var(--au-surface)] text-[var(--au-ink-soft)] border-white/[0.05] hover:border-[#6366F1]/30"}`}
                       data-testid={`editor-ai-voice-${v.id}`}
                     >
-                      <span>{v.hint}</span> {v.label}
+                      <VoiceIcon name={v.icon} size={11} /> {v.label}
                     </button>
                   ))}
                 </div>
