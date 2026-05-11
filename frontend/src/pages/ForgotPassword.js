@@ -47,7 +47,7 @@ export default function ForgotPassword() {
             </div>
           )}
           <p className="text-sm text-[#A1A1AA] mt-6">
-            <Link to="/login" className="text-white underline underline-offset-4 decoration-[#B91C1C]/50">{t("auth_back_login")}</Link>
+            <Link to="/login" className="text-white underline underline-offset-4 decoration-[#6366F1]/50">{t("auth_back_login")}</Link>
           </p>
         </div>
       </div>

@@ -3,46 +3,47 @@
 @tailwind utilities;
 
 :root {
-  /* Auralia Dark · Deep Red */
-  --au-bg: #0A0A0B;
-  --au-surface: #131316;
-  --au-surface-2: #1A1A1E;
-  --au-surface-3: #222227;
-  --au-border: #26262C;
-  --au-border-strong: #34343A;
-  --au-ink: #F4F4F5;
-  --au-ink-soft: #A1A1AA;
-  --au-ink-mute: #71717A;
-  --au-red: #B91C1C;
-  --au-red-hover: #991B1B;
-  --au-red-deep: #7F1D1D;
-  --au-red-glow: rgba(185, 28, 28, 0.45);
-  --au-red-soft: rgba(185, 28, 28, 0.12);
+  /* Akily Echo · Indigo/Violet SaaS Pro */
+  --au-bg: #0A0A0F;
+  --au-surface: #131321;
+  --au-surface-2: #1A1A2E;
+  --au-surface-3: #232340;
+  --au-border: #26263A;
+  --au-border-strong: #34344E;
+  --au-ink: #F4F4F7;
+  --au-ink-soft: #A1A1B5;
+  --au-ink-mute: #71718A;
+  --au-indigo: #6366F1;
+  --au-indigo-hover: #4F46E5;
+  --au-indigo-deep: #4338CA;
+  --au-violet: #8B5CF6;
+  --au-glow: rgba(99, 102, 241, 0.45);
+  --au-glow-soft: rgba(99, 102, 241, 0.12);
   --au-success: #15803D;
   --au-warn: #D97706;
 }
 
 @layer base {
   :root {
-    --background: 240 5% 4%;
-    --foreground: 240 5% 96%;
-    --card: 240 6% 9%;
-    --card-foreground: 240 5% 96%;
-    --popover: 240 6% 9%;
-    --popover-foreground: 240 5% 96%;
-    --primary: 0 73% 42%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 240 5% 13%;
-    --secondary-foreground: 240 5% 96%;
-    --muted: 240 5% 13%;
-    --muted-foreground: 240 5% 64%;
-    --accent: 240 5% 16%;
-    --accent-foreground: 240 5% 96%;
-    --destructive: 0 73% 42%;
+    --background: 240 18% 5%;
+    --foreground: 240 8% 96%;
+    --card: 240 24% 11%;
+    --card-foreground: 240 8% 96%;
+    --popover: 240 24% 11%;
+    --popover-foreground: 240 8% 96%;
+    --primary: 239 84% 67%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 14% 16%;
+    --secondary-foreground: 240 8% 96%;
+    --muted: 240 14% 16%;
+    --muted-foreground: 240 10% 70%;
+    --accent: 240 14% 20%;
+    --accent-foreground: 240 8% 96%;
+    --destructive: 0 70% 50%;
     --destructive-foreground: 0 0% 98%;
-    --border: 240 5% 17%;
-    --input: 240 5% 17%;
-    --ring: 0 73% 42%;
+    --border: 240 18% 22%;
+    --input: 240 18% 22%;
+    --ring: 239 84% 67%;
     --radius: 0.625rem;
   }
 }
@@ -79,58 +80,34 @@ body { min-height: 100vh; }
   color: var(--au-ink-mute);
 }
 
-/* Subtle red glow sweep */
+/* Indigo/violet glow sweep */
 .au-glow-red {
-  background-image: radial-gradient(900px 480px at 75% 10%, rgba(185, 28, 28, 0.18), transparent 60%);
+  background-image:
+    radial-gradient(900px 480px at 75% 10%, rgba(99, 102, 241, 0.22), transparent 60%),
+    radial-gradient(700px 420px at 15% 90%, rgba(139, 92, 246, 0.14), transparent 60%);
 }
 
-/* Grid background pattern */
 .au-grid-bg {
   background-image:
-    linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px);
+    linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px);
   background-size: 56px 56px;
 }
 
-.au-noise::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.04 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
-  mix-blend-mode: screen;
-  opacity: 0.4;
-}
-
-/* Leaflet (dark) */
+/* Leaflet legacy (still used as fallback) */
 .leaflet-container {
   font-family: 'Geist', sans-serif !important;
-  background: #0E0E11 !important;
+  background: #ECECE5 !important;
 }
-.leaflet-tile { filter: brightness(0.85) contrast(1.05); }
-.leaflet-control-zoom a {
-  background: var(--au-surface-2) !important;
-  color: var(--au-ink) !important;
-  border: 1px solid var(--au-border) !important;
-  border-radius: 8px !important;
-  box-shadow: none !important;
-}
-.leaflet-control-zoom a:hover { background: var(--au-surface-3) !important; }
-.leaflet-control-attribution {
-  background: rgba(0,0,0,0.4) !important;
-  color: var(--au-ink-mute) !important;
-  font-size: 10px !important;
-}
-.leaflet-control-attribution a { color: var(--au-ink-soft) !important; }
 
-/* Custom map markers */
+/* Custom map markers (legacy / fallback) */
 .au-marker {
   width: 30px;
   height: 30px;
   border-radius: 9999px;
-  background: var(--au-red);
-  border: 2px solid #0A0A0B;
-  box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.35), 0 4px 14px rgba(185, 28, 28, 0.5);
+  background: linear-gradient(135deg, #6366F1, #8B5CF6);
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.3), 0 4px 14px rgba(99, 102, 241, 0.5);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -144,21 +121,18 @@ body { min-height: 100vh; }
   height: 16px;
   border-radius: 9999px;
   background: #38BDF8;
-  border: 2px solid #0A0A0B;
+  border: 2px solid #FFFFFF;
   box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.22);
 }
 .leaflet-default-icon-path { display: none; }
 
-/* Selection */
-::selection { background: var(--au-red); color: #fff; }
+::selection { background: var(--au-indigo); color: #fff; }
 
-/* Scrollbar */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--au-surface-3); border-radius: 9999px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--au-border-strong); }
 
-/* Buttons */
 .au-button-primary {
   display: inline-flex;
   align-items: center;
@@ -166,16 +140,16 @@ body { min-height: 100vh; }
   gap: 0.5rem;
   padding: 0.6rem 1.1rem;
   border-radius: 0.6rem;
-  background: var(--au-red);
+  background: linear-gradient(135deg, var(--au-indigo), var(--au-violet));
   color: #fff;
   font-weight: 500;
   font-size: 0.875rem;
   letter-spacing: -0.005em;
-  border: 1px solid rgba(255,255,255,0.06);
-  box-shadow: 0 0 0 1px rgba(185, 28, 28, 0.4), 0 8px 24px -8px rgba(185, 28, 28, 0.55);
-  transition: background-color 200ms ease, transform 200ms ease, box-shadow 200ms ease;
+  border: 1px solid rgba(255,255,255,0.08);
+  box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.35), 0 8px 24px -8px rgba(99, 102, 241, 0.55);
+  transition: filter 200ms ease, transform 200ms ease, box-shadow 200ms ease;
 }
-.au-button-primary:hover { background: var(--au-red-hover); transform: translateY(-1px); box-shadow: 0 0 0 1px rgba(185, 28, 28, 0.6), 0 14px 30px -10px rgba(185, 28, 28, 0.7); }
+.au-button-primary:hover { filter: brightness(1.08); transform: translateY(-1px); box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.55), 0 14px 30px -10px rgba(99, 102, 241, 0.7); }
 .au-button-primary:active { transform: translateY(0); }
 .au-button-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -209,7 +183,6 @@ body { min-height: 100vh; }
 }
 .au-button-soft:hover { background: var(--au-surface-3); }
 
-/* Inputs */
 .au-input {
   width: 100%;
   padding: 0.65rem 0.85rem;
@@ -222,9 +195,8 @@ body { min-height: 100vh; }
   transition: border-color 200ms ease, box-shadow 200ms ease, background-color 200ms ease;
 }
 .au-input::placeholder { color: var(--au-ink-mute); }
-.au-input:focus { border-color: var(--au-red); box-shadow: 0 0 0 3px var(--au-red-soft); background: var(--au-surface-2); }
+.au-input:focus { border-color: var(--au-indigo); box-shadow: 0 0 0 3px var(--au-glow-soft); background: var(--au-surface-2); }
 
-/* Cards */
 .au-card {
   background: var(--au-surface);
   border: 1px solid var(--au-border);
@@ -239,7 +211,6 @@ body { min-height: 100vh; }
   border-radius: 0.85rem;
 }
 
-/* Chips */
 .au-chip {
   display: inline-flex;
   align-items: center;
@@ -254,9 +225,9 @@ body { min-height: 100vh; }
   font-weight: 500;
 }
 .au-chip-red {
-  background: rgba(185, 28, 28, 0.12);
-  color: #FCA5A5;
-  border-color: rgba(185, 28, 28, 0.4);
+  background: rgba(99, 102, 241, 0.14);
+  color: #C7D2FE;
+  border-color: rgba(99, 102, 241, 0.4);
 }
 .au-chip-success {
   background: rgba(21, 128, 61, 0.14);
@@ -264,17 +235,14 @@ body { min-height: 100vh; }
   border-color: rgba(21, 128, 61, 0.4);
 }
 
-/* Glass header */
 .au-glass {
-  background: rgba(10, 10, 11, 0.72);
+  background: rgba(10, 10, 15, 0.72);
   backdrop-filter: saturate(180%) blur(14px);
   -webkit-backdrop-filter: saturate(180%) blur(14px);
 }
 
-/* Dividers */
 .au-divider { height: 1px; background: var(--au-border); }
 
-/* Table-style rows for dashboard */
 .au-row {
   display: grid;
   align-items: center;
@@ -284,7 +252,6 @@ body { min-height: 100vh; }
 }
 .au-row:hover { background: var(--au-surface-2); }
 
-/* Pulse */
 @keyframes au-pulse {
   0%, 100% { opacity: 0.6; transform: scale(1); }
   50% { opacity: 0; transform: scale(1.6); }
@@ -293,23 +260,20 @@ body { min-height: 100vh; }
   position: absolute;
   inset: -6px;
   border-radius: 9999px;
-  border: 2px solid var(--au-red);
+  border: 2px solid var(--au-indigo);
   animation: au-pulse 2.4s ease-out infinite;
   pointer-events: none;
 }
 
-/* Status dot */
 .au-dot {
   width: 6px;
   height: 6px;
   border-radius: 9999px;
-  background: var(--au-red);
-  box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.25);
+  background: var(--au-indigo);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
 }
 .au-dot-live { background: #22C55E; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25); }
 
-/* Range slider (red accent) */
-input[type="range"] { accent-color: var(--au-red); }
+input[type="range"] { accent-color: var(--au-indigo); }
 
-/* Audio element styling (limited cross-browser) */
 audio { width: 100%; filter: invert(0.92) hue-rotate(180deg); }

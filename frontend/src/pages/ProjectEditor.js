@@ -67,7 +67,7 @@ export default function ProjectEditor() {
 
   const { isLoaded: mapsLoaded } = useJsApiLoader({
     googleMapsApiKey: GOOGLE_MAPS_KEY,
-    id: "auralia-google-maps",
+    id: "akily-echo-google-maps",
   });
 
   const load = async () => {
@@ -255,8 +255,8 @@ export default function ProjectEditor() {
             {points.map((p, i) => {
               const tr = p.translations?.find(tt => tt.language === activeLang) || p.translations?.[0];
               return (
-                <button key={p.id} onClick={()=>setSelectedId(p.id)} className={`w-full text-left p-2 rounded-md text-sm transition-colors flex items-center gap-2.5 ${selectedId === p.id ? "bg-[#B91C1C]/15 border border-[#B91C1C]/40" : "border border-transparent hover:bg-[#1A1A1E]"}`} data-testid={`editor-point-list-${p.id}`}>
-                  <span className="w-5 h-5 rounded-full bg-[#B91C1C] text-white text-[10px] flex items-center justify-center flex-shrink-0">{i+1}</span>
+                <button key={p.id} onClick={()=>setSelectedId(p.id)} className={`w-full text-left p-2 rounded-md text-sm transition-colors flex items-center gap-2.5 ${selectedId === p.id ? "bg-[#6366F1]/15 border border-[#6366F1]/40" : "border border-transparent hover:bg-[#1A1A1E]"}`} data-testid={`editor-point-list-${p.id}`}>
+                  <span className="w-5 h-5 rounded-full bg-[#6366F1] text-white text-[10px] flex items-center justify-center flex-shrink-0">{i+1}</span>
                   <span className="truncate">{tr?.title || `${t("editor_point")} ${i+1}`}</span>
                 </button>
               );
@@ -273,7 +273,7 @@ export default function ProjectEditor() {
             </div>
             <div className="flex flex-wrap gap-1.5">
               {projectLangMetas.map(l => (
-                <button key={l.code} onClick={()=> limits.max_languages > 1 && toggleLanguage(l.code)} className="px-2 py-1 rounded-md text-[11px] border bg-[#B91C1C]/15 text-white border-[#B91C1C]/40 hover:bg-[#B91C1C]/25 group flex items-center gap-1.5" data-testid={`editor-lang-${l.code}`}>
+                <button key={l.code} onClick={()=> limits.max_languages > 1 && toggleLanguage(l.code)} className="px-2 py-1 rounded-md text-[11px] border bg-[#6366F1]/15 text-white border-[#6366F1]/40 hover:bg-[#6366F1]/25 group flex items-center gap-1.5" data-testid={`editor-lang-${l.code}`}>
                   <span className="font-mono opacity-60">{l.flag}</span>
                   <span className="max-w-[60px] truncate">{l.label}</span>
                   {limits.max_languages > 1 && <X size={10} className="opacity-0 group-hover:opacity-70" />}
@@ -292,7 +292,7 @@ export default function ProjectEditor() {
           </div>
 
           <div className="mt-6 pt-4 border-t border-[#26262C]">
-            <div className="text-[11px] uppercase tracking-wider text-[#71717A] font-medium px-2 mb-2 flex items-center gap-1.5">{t("editor_cover")} {!limits.allow_cover && <Lock size={10} className="text-[#B91C1C]" />}</div>
+            <div className="text-[11px] uppercase tracking-wider text-[#71717A] font-medium px-2 mb-2 flex items-center gap-1.5">{t("editor_cover")} {!limits.allow_cover && <Lock size={10} className="text-[#6366F1]" />}</div>
             {limits.allow_cover ? (
               <>
                 <button onClick={()=>coverInputRef.current?.click()} className="w-full h-24 rounded-md border border-dashed border-[#26262C] flex items-center justify-center bg-[#131316] overflow-hidden relative group hover:border-[#34343A]" data-testid="editor-cover-upload">
@@ -323,7 +323,7 @@ export default function ProjectEditor() {
                   <Marker
                     position={{ lat: p.latitude, lng: p.longitude }}
                     label={{ text: String(i+1), color: "#FFFFFF", fontSize: "11px", fontWeight: "700" }}
-                    icon={{ path: window.google?.maps.SymbolPath.CIRCLE, scale: 14, fillColor: "#B91C1C", fillOpacity: 1, strokeColor: "#FFFFFF", strokeWeight: 3 }}
+                    icon={{ path: window.google?.maps.SymbolPath.CIRCLE, scale: 14, fillColor: "#6366F1", fillOpacity: 1, strokeColor: "#FFFFFF", strokeWeight: 3 }}
                     draggable
                     onClick={()=>setSelectedId(p.id)}
                     onDragEnd={(e)=>onPointDrag(p.id, e.latLng)}
@@ -332,10 +332,10 @@ export default function ProjectEditor() {
                     center={{ lat: p.latitude, lng: p.longitude }}
                     radius={p.trigger_radius}
                     options={{
-                      strokeColor: "#B91C1C",
+                      strokeColor: "#6366F1",
                       strokeOpacity: selectedId === p.id ? 0.7 : 0.4,
                       strokeWeight: selectedId === p.id ? 1.6 : 1,
-                      fillColor: "#B91C1C",
+                      fillColor: "#6366F1",
                       fillOpacity: selectedId === p.id ? 0.18 : 0.08,
                       clickable: false,
                     }}
@@ -397,7 +397,7 @@ function PointPanel({ point, project, index, activeLang, setActiveLang, onUpdate
     <div>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-7 h-7 rounded-full bg-[#B91C1C] text-white text-xs flex items-center justify-center">{index}</div>
+          <div className="w-7 h-7 rounded-full bg-[#6366F1] text-white text-xs flex items-center justify-center">{index}</div>
           <div className="text-base font-medium">{t("editor_point")} {index}</div>
         </div>
         <button onClick={onClose} className="p-1.5 hover:bg-[#26262C] rounded-md text-[#A1A1AA] hover:text-white" data-testid="editor-point-close"><X size={14}/></button>
@@ -407,7 +407,7 @@ function PointPanel({ point, project, index, activeLang, setActiveLang, onUpdate
         {projectLangs.map(l => {
           const active = activeLang === l.code;
           return (
-            <button key={l.code} onClick={()=>setActiveLang(l.code)} className={`pb-2 text-xs font-medium uppercase tracking-wider transition-colors whitespace-nowrap ${active ? "text-white border-b-2 border-[#B91C1C] -mb-px" : "text-[#71717A] hover:text-white"}`} data-testid={`editor-tab-${l.code}`}>
+            <button key={l.code} onClick={()=>setActiveLang(l.code)} className={`pb-2 text-xs font-medium uppercase tracking-wider transition-colors whitespace-nowrap ${active ? "text-white border-b-2 border-[#6366F1] -mb-px" : "text-[#71717A] hover:text-white"}`} data-testid={`editor-tab-${l.code}`}>
               <span className="font-mono mr-1.5 opacity-70">{l.flag}</span>
               {l.label}
             </button>
@@ -451,7 +451,7 @@ function PointPanel({ point, project, index, activeLang, setActiveLang, onUpdate
         </div>
 
         <div className="pt-4 border-t border-[#26262C]">
-          <button onClick={onDelete} className="au-button-soft w-full text-xs hover:!text-[#FCA5A5] hover:!border-[#7F1D1D]" data-testid="editor-point-delete">
+          <button onClick={onDelete} className="au-button-soft w-full text-xs hover:!text-[#C7D2FE] hover:!border-[#4338CA]" data-testid="editor-point-delete">
             <Trash2 size={12}/> {t("editor_delete_point")}
           </button>
         </div>
@@ -471,7 +471,7 @@ function ShareModalEditor({ project, onClose }) {
         <div className="bg-white p-3 rounded-xl border border-[#26262C]">
           <QRImage value={url} size={208} />
         </div>
-        <DownloadQRButton value={url} name={`auralia-${project.slug}`} className="au-button-ghost mt-3 text-xs" data-testid="editor-share-qr-download">
+        <DownloadQRButton value={url} name={`akily-echo-${project.slug}`} className="au-button-ghost mt-3 text-xs" data-testid="editor-share-qr-download">
           {t("share_download_qr")}
         </DownloadQRButton>
       </div>
@@ -508,7 +508,7 @@ function SettingsModal({ project, setProject, saveProject, onClose }) {
 
       <div className="mt-6 flex border-b border-[#26262C] gap-3 overflow-x-auto pb-px">
         {projectLangs.map(l => (
-          <button key={l.code} onClick={()=>setActiveLang(l.code)} className={`pb-2 text-xs font-medium uppercase tracking-wider transition-colors whitespace-nowrap ${activeLang === l.code ? "text-white border-b-2 border-[#B91C1C] -mb-px" : "text-[#71717A] hover:text-white"}`} data-testid={`settings-tab-${l.code}`}>
+          <button key={l.code} onClick={()=>setActiveLang(l.code)} className={`pb-2 text-xs font-medium uppercase tracking-wider transition-colors whitespace-nowrap ${activeLang === l.code ? "text-white border-b-2 border-[#6366F1] -mb-px" : "text-[#71717A] hover:text-white"}`} data-testid={`settings-tab-${l.code}`}>
             <span className="font-mono mr-1.5 opacity-70">{l.flag}</span>
             {l.label}
           </button>
@@ -551,8 +551,8 @@ function LanguagePickerModal({ selected, onToggle, max, onClose }) {
           {filtered.map(l => {
             const active = selected.includes(l.code);
             return (
-              <button key={l.code} onClick={()=>onToggle(l.code)} className={`px-3 py-2 rounded-md text-xs border transition-colors flex items-center gap-2 ${active ? "bg-[#B91C1C]/15 text-white border-[#B91C1C]/40" : "bg-[#0E0E11] text-[#A1A1AA] border-[#26262C] hover:border-[#34343A] hover:text-white"}`} data-testid={`lang-picker-${l.code}`}>
-                {active && <Check size={11} className="text-[#B91C1C]" />}
+              <button key={l.code} onClick={()=>onToggle(l.code)} className={`px-3 py-2 rounded-md text-xs border transition-colors flex items-center gap-2 ${active ? "bg-[#6366F1]/15 text-white border-[#6366F1]/40" : "bg-[#0E0E11] text-[#A1A1AA] border-[#26262C] hover:border-[#34343A] hover:text-white"}`} data-testid={`lang-picker-${l.code}`}>
+                {active && <Check size={11} className="text-[#6366F1]" />}
                 <span className="font-mono opacity-60">{l.flag}</span>
                 <span className="truncate">{l.label}</span>
               </button>

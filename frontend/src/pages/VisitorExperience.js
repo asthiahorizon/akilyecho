@@ -64,7 +64,7 @@ export default function VisitorExperience() {
 
   const { isLoaded: mapsLoaded } = useJsApiLoader({
     googleMapsApiKey: GOOGLE_MAPS_KEY,
-    id: "auralia-google-maps",
+    id: "akily-echo-google-maps",
   });
 
   useEffect(() => {
@@ -197,7 +197,7 @@ export default function VisitorExperience() {
                   <div className="absolute inset-0 au-glow-red" />
                   <div className="absolute inset-0 au-grid-bg opacity-30" />
                   <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    <div className="text-[18vw] md:text-[12vw] font-medium tracking-[-0.05em] text-[#B91C1C]/15 select-none">Auralia</div>
+                    <div className="text-[18vw] md:text-[12vw] font-medium tracking-[-0.05em] text-[#6366F1]/15 select-none">Auralia</div>
                   </div>
                 </>
               )}
@@ -239,7 +239,7 @@ export default function VisitorExperience() {
           <motion.section key="gps" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="min-h-screen flex flex-col items-center justify-center p-8 text-center relative" data-testid="visitor-gps">
             <div className="absolute inset-0 au-glow-red pointer-events-none" />
             <div className="relative">
-              <div className="w-16 h-16 rounded-full bg-[#B91C1C]/15 border border-[#B91C1C]/40 flex items-center justify-center mb-6 mx-auto text-[#B91C1C] relative">
+              <div className="w-16 h-16 rounded-full bg-[#6366F1]/15 border border-[#6366F1]/40 flex items-center justify-center mb-6 mx-auto text-[#6366F1] relative">
                 <MapPin size={24} />
                 <span className="au-pulse-ring" />
               </div>
@@ -267,7 +267,7 @@ export default function VisitorExperience() {
                       icon={{
                         path: window.google?.maps.SymbolPath.CIRCLE,
                         scale: 14,
-                        fillColor: visited.has(p.id) ? "#7F1D1D" : "#B91C1C",
+                        fillColor: visited.has(p.id) ? "#4338CA" : "#6366F1",
                         fillOpacity: visited.has(p.id) ? 0.6 : 1,
                         strokeColor: "#FFFFFF",
                         strokeWeight: 3,
@@ -278,10 +278,10 @@ export default function VisitorExperience() {
                       center={{ lat: p.latitude, lng: p.longitude }}
                       radius={p.trigger_radius}
                       options={{
-                        strokeColor: visited.has(p.id) ? "#7F1D1D" : "#B91C1C",
+                        strokeColor: visited.has(p.id) ? "#4338CA" : "#6366F1",
                         strokeOpacity: 0.5,
                         strokeWeight: 1,
-                        fillColor: "#B91C1C",
+                        fillColor: "#6366F1",
                         fillOpacity: 0.06,
                         clickable: false,
                       }}
@@ -318,7 +318,7 @@ export default function VisitorExperience() {
                       )}
                       <button
                         onClick={onListenTapped}
-                        style={{ marginTop: 10, width: "100%", padding: "6px 10px", background: "#B91C1C", color: "#fff", border: 0, borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}
+                        style={{ marginTop: 10, width: "100%", padding: "6px 10px", background: "#6366F1", color: "#fff", border: 0, borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}
                         data-testid="visitor-popup-listen"
                       >
                         ▶ {t("v_listen_btn")}
@@ -347,7 +347,7 @@ export default function VisitorExperience() {
             </div>
 
             {gpsError && (
-              <div className="absolute bottom-32 left-3 right-3 mx-auto max-w-md bg-[#7F1D1D] text-white p-3 rounded-lg text-xs border border-[#B91C1C]" data-testid="visitor-gps-error">
+              <div className="absolute bottom-32 left-3 right-3 mx-auto max-w-md bg-[#4338CA] text-white p-3 rounded-lg text-xs border border-[#6366F1]" data-testid="visitor-gps-error">
                 {gpsError}
               </div>
             )}
@@ -435,7 +435,7 @@ function PlayerSheet({ point, language, index, audioRef, onClose, onPlayingChang
       <div className="px-5 pt-4 pb-7">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="label-eyebrow flex items-center gap-2"><Check size={11} className="text-[#B91C1C]"/> {t("editor_point")} {index} · {t("v_player_listen")}</div>
+            <div className="label-eyebrow flex items-center gap-2"><Check size={11} className="text-[#6366F1]"/> {t("editor_point")} {index} · {t("v_player_listen")}</div>
             <h3 className="text-2xl font-medium mt-2 tracking-tight">{tr.title || `${t("editor_point")} ${index}`}</h3>
             {tr.description && <p className="text-[#A1A1AA] mt-2 leading-relaxed text-sm">{tr.description}</p>}
           </div>
@@ -444,7 +444,7 @@ function PlayerSheet({ point, language, index, audioRef, onClose, onPlayingChang
 
         <div className="mt-5">
           <div className="h-1 bg-white/10 rounded-full overflow-hidden">
-            <div className="h-full bg-[#B91C1C] transition-all" style={{ width: duration ? `${(progress/duration)*100}%` : "0%" }} />
+            <div className="h-full bg-[#6366F1] transition-all" style={{ width: duration ? `${(progress/duration)*100}%` : "0%" }} />
           </div>
           <div className="flex items-center justify-between text-xs text-[#71717A] mt-2 font-mono">
             <span>{fmt(progress)}</span>
@@ -456,7 +456,7 @@ function PlayerSheet({ point, language, index, audioRef, onClose, onPlayingChang
           {!tr.audio_url ? (
             <div className="text-sm text-[#71717A]">{t("v_no_audio")}</div>
           ) : (
-            <button onClick={toggle} className="w-14 h-14 rounded-full bg-[#B91C1C] text-white flex items-center justify-center hover:bg-[#991B1B] transition-colors shadow-[0_0_0_4px_rgba(185,28,28,0.25)]" data-testid="visitor-player-toggle">
+            <button onClick={toggle} className="w-14 h-14 rounded-full bg-[#6366F1] text-white flex items-center justify-center hover:bg-[#4F46E5] transition-colors shadow-[0_0_0_4px_rgba(99,102,241,0.25)]" data-testid="visitor-player-toggle">
               {playing ? <Pause size={20} fill="white"/> : <Play size={20} fill="white" className="ml-0.5"/>}
             </button>
           )}

@@ -63,7 +63,7 @@ export default function Register() {
 
           <p className="text-sm text-[#A1A1AA] mt-6 text-center">
             {t("auth_already")}{" "}
-            <Link to="/login" className="text-white underline underline-offset-4 decoration-[#B91C1C]/50" data-testid="register-login-link">{t("auth_login2")}</Link>
+            <Link to="/login" className="text-white underline underline-offset-4 decoration-[#6366F1]/50" data-testid="register-login-link">{t("auth_login2")}</Link>
           </p>
         </motion.div>
       </div>

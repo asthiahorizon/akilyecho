@@ -40,7 +40,7 @@ export default function ResetPassword() {
             </form>
           ) : (
             <div className="mt-8 au-card-elevated p-7">
-              <p className="text-sm text-[#D4D4D8]">Mot de passe mis à jour. <Link to="/dashboard" className="text-[#B91C1C] underline">Aller au studio →</Link></p>
+              <p className="text-sm text-[#D4D4D8]">Mot de passe mis à jour. <Link to="/dashboard" className="text-[#6366F1] underline">Aller au studio →</Link></p>
             </div>
           )}
         </div>

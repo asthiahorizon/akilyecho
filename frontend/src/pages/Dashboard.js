@@ -175,7 +175,7 @@ function ListRow({ project, onShare, onDelete, navigate }) {
   return (
     <div onClick={goto} className="grid au-row text-sm cursor-pointer" style={{ gridTemplateColumns: "1fr 90px 80px 130px 130px" }} data-testid={`project-row-${project.id}`}>
       <div className="flex items-center gap-3 min-w-0">
-        <div className="w-9 h-9 rounded-md bg-[#1A1A1E] border border-[#26262C] flex items-center justify-center text-[#B91C1C] flex-shrink-0 overflow-hidden">
+        <div className="w-9 h-9 rounded-md bg-[#1A1A1E] border border-[#26262C] flex items-center justify-center text-[#6366F1] flex-shrink-0 overflow-hidden">
           {project.cover_image ? <img src={publicUrl(project.cover_image)} alt="" className="w-full h-full object-cover" /> : <Folder size={14}/>}
         </div>
         <div className="min-w-0">
@@ -189,7 +189,7 @@ function ListRow({ project, onShare, onDelete, navigate }) {
       <div className="flex items-center justify-end gap-1" onClick={(e)=>e.stopPropagation()}>
         <button onClick={(e)=>{e.stopPropagation(); navigate(`/editor/${project.id}`);}} className="p-1.5 hover:bg-[#26262C] rounded-md text-[#A1A1AA] hover:text-white" data-testid={`edit-project-${project.id}`}><Edit3 size={13}/></button>
         <button onClick={(e)=>{e.stopPropagation(); onShare();}} className="p-1.5 hover:bg-[#26262C] rounded-md text-[#A1A1AA] hover:text-white" data-testid={`share-project-${project.id}`}><Share2 size={13}/></button>
-        <button onClick={onDelete} className="p-1.5 hover:bg-[#26262C] rounded-md text-[#A1A1AA] hover:text-[#FCA5A5]" data-testid={`delete-project-${project.id}`}><Trash2 size={13}/></button>
+        <button onClick={onDelete} className="p-1.5 hover:bg-[#26262C] rounded-md text-[#A1A1AA] hover:text-[#C7D2FE]" data-testid={`delete-project-${project.id}`}><Trash2 size={13}/></button>
       </div>
     </div>
   );
@@ -220,7 +220,7 @@ function GridCard({ project, onShare, onDelete }) {
         <div className="mt-3 flex items-center gap-1.5 pt-3 border-t border-[#26262C]">
           <Link to={`/editor/${project.id}`} className="flex-1 au-button-soft text-xs py-1.5"><Edit3 size={12}/></Link>
           <button onClick={onShare} className="au-button-soft text-xs py-1.5 px-2.5"><Share2 size={12}/></button>
-          <button onClick={onDelete} className="au-button-soft text-xs py-1.5 px-2.5 hover:!text-[#FCA5A5]"><Trash2 size={12}/></button>
+          <button onClick={onDelete} className="au-button-soft text-xs py-1.5 px-2.5 hover:!text-[#C7D2FE]"><Trash2 size={12}/></button>
         </div>
       </div>
     </motion.div>
@@ -231,7 +231,7 @@ function EmptyState({ onCreate, hasProjects }) {
   const { t } = useI18n();
   return (
     <div className="text-center py-20 border border-dashed border-[#26262C] rounded-xl bg-[#131316]" data-testid="dashboard-empty">
-      <div className="w-12 h-12 rounded-full bg-[#1A1A1E] border border-[#26262C] flex items-center justify-center text-[#B91C1C] mx-auto"><Plus size={20}/></div>
+      <div className="w-12 h-12 rounded-full bg-[#1A1A1E] border border-[#26262C] flex items-center justify-center text-[#6366F1] mx-auto"><Plus size={20}/></div>
       <div className="mt-5 text-xl font-medium tracking-tight">{hasProjects ? t("no_results") : t("empty_title")}</div>
       <p className="text-[#A1A1AA] text-sm mt-2 max-w-md mx-auto">{hasProjects ? t("no_results_sub") : t("empty_sub")}</p>
       {!hasProjects && <button onClick={onCreate} className="au-button-primary mt-6" data-testid="dashboard-empty-cta"><Plus size={14}/> {t("empty_cta")}</button>}
@@ -270,7 +270,7 @@ function ShareModal({ project, onClose }) {
         <div className="bg-white p-3 rounded-xl border border-[#26262C]">
           <QRImage value={url} size={208} />
         </div>
-        <DownloadQRButton value={url} name={`auralia-${project.slug}`} className="au-button-ghost mt-3 text-xs" data-testid="share-qr-download">
+        <DownloadQRButton value={url} name={`akily-echo-${project.slug}`} className="au-button-ghost mt-3 text-xs" data-testid="share-qr-download">
           {t("share_download_qr")}
         </DownloadQRButton>
       </div>

@@ -59,7 +59,7 @@ export function LangSwitcher() {
               key={l.code}
               onMouseDown={(e)=>e.preventDefault()}
               onClick={()=>{ setLang(l.code); setOpen(false); }}
-              className={`w-full text-left px-3 py-1.5 rounded-md text-xs flex items-center gap-2 ${lang === l.code ? "bg-[#B91C1C]/15 text-white" : "text-[#A1A1AA] hover:bg-[#1A1A1E] hover:text-white"}`}
+              className={`w-full text-left px-3 py-1.5 rounded-md text-xs flex items-center gap-2 ${lang === l.code ? "bg-[#6366F1]/15 text-white" : "text-[#A1A1AA] hover:bg-[#1A1A1E] hover:text-white"}`}
               data-testid={`lang-switcher-${l.code}`}
             >
               <span className="font-mono opacity-70">{l.flag}</span> {l.label}

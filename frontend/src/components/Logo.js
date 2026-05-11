@@ -1,40 +1,66 @@
 import React from "react";
 
-// Auralia logo — Refined: dual concentric arcs evoking soundwaves emanating from a GPS pin
-export default function Logo({ className = "", size = 26, showWordmark = true, variant = "default" }) {
-  const stroke = "#F4F4F5";
-  const accent = "#B91C1C";
-  const accentSoft = "rgba(185, 28, 28, 0.45)";
-  const accentSofter = "rgba(185, 28, 28, 0.18)";
+// Akily Echo — part of Akily Suite
+// Logo: stylised concentric soundwave forming an "echo" radiating from a central node
+export default function Logo({ className = "", size = 28, showWordmark = true, variant = "default", showSuite = true }) {
+  const isDark = variant === "dark";
+  const ink = isDark ? "#0A0A0F" : "#F4F4F7";
+  const muted = isDark ? "#525266" : "#8A8AA0";
+  const indigo = "#6366F1";
+  const violet = "#8B5CF6";
+  const gradId = `akily-grad-${size}`;
   return (
     <div className={`flex items-center gap-2.5 ${className}`}>
       <svg width={size} height={size} viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
-        {/* Outer waves */}
-        <path d="M8 20 Q 8 8, 20 8 T 32 20" stroke={accentSofter} strokeWidth="1.2" strokeLinecap="round" />
-        <path d="M11 22 Q 11 11, 20 11 T 29 22" stroke={accentSoft} strokeWidth="1.4" strokeLinecap="round" />
-        {/* Pin body */}
-        <path d="M20 13 C 14.5 13, 14.5 21, 20 27 C 25.5 21, 25.5 13, 20 13 Z" fill={accent} stroke={accent} strokeWidth="0.5" strokeLinejoin="round" />
-        {/* Inner dot */}
-        <circle cx="20" cy="18.5" r="2.4" fill={stroke} />
-        {/* Subtle bottom shadow */}
-        <ellipse cx="20" cy="29.5" rx="3.5" ry="0.8" fill={accent} opacity="0.18" />
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+            <stop stopColor={indigo} />
+            <stop offset="1" stopColor={violet} />
+          </linearGradient>
+        </defs>
+        {/* Outermost arc */}
+        <path d="M6 20 A 14 14 0 0 1 20 6" stroke={`url(#${gradId})`} strokeWidth="1.6" strokeLinecap="round" opacity="0.35" />
+        <path d="M20 34 A 14 14 0 0 1 6 20" stroke={`url(#${gradId})`} strokeWidth="1.6" strokeLinecap="round" opacity="0.35" />
+        {/* Middle arc */}
+        <path d="M10 20 A 10 10 0 0 1 20 10" stroke={`url(#${gradId})`} strokeWidth="1.7" strokeLinecap="round" opacity="0.7" />
+        <path d="M20 30 A 10 10 0 0 1 10 20" stroke={`url(#${gradId})`} strokeWidth="1.7" strokeLinecap="round" opacity="0.7" />
+        {/* Inner arc */}
+        <path d="M14 20 A 6 6 0 0 1 20 14" stroke={`url(#${gradId})`} strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M20 26 A 6 6 0 0 1 14 20" stroke={`url(#${gradId})`} strokeWidth="1.8" strokeLinecap="round" />
+        {/* Core */}
+        <circle cx="20" cy="20" r="2.6" fill={`url(#${gradId})`} />
       </svg>
       {showWordmark && (
-        <span className="text-[15px] font-semibold tracking-[-0.02em]" style={{ color: variant === "dark" ? "#0A0A0B" : "#F4F4F5" }}>
-          Auralia
-        </span>
+        <div className="flex flex-col leading-none">
+          <span className="text-[15px] font-semibold tracking-[-0.02em]" style={{ color: ink }}>
+            Akily <span style={{ background: `linear-gradient(90deg, ${indigo}, ${violet})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>Echo</span>
+          </span>
+          {showSuite && (
+            <span className="text-[9px] uppercase tracking-[0.18em] mt-0.5" style={{ color: muted }}>
+              Akily Suite
+            </span>
+          )}
+        </div>
       )}
     </div>
   );
 }
 
-// SVG-as-data-uri for embedding in QR codes (white background, dark logo)
+// Data-URI logo for QR code embedding (white background, indigo gradient mark)
 export function logoDataUri() {
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'>
-    <rect width='40' height='40' rx='8' fill='#FFFFFF'/>
-    <path d='M11 22 Q 11 11, 20 11 T 29 22' stroke='rgba(185,28,28,0.5)' stroke-width='1.6' fill='none' stroke-linecap='round'/>
-    <path d='M20 13 C 14.5 13, 14.5 21, 20 27 C 25.5 21, 25.5 13, 20 13 Z' fill='#B91C1C'/>
-    <circle cx='20' cy='18.5' r='2.6' fill='#FFFFFF'/>
+    <defs>
+      <linearGradient id='g' x1='0' y1='0' x2='40' y2='40' gradientUnits='userSpaceOnUse'>
+        <stop stop-color='#6366F1'/>
+        <stop offset='1' stop-color='#8B5CF6'/>
+      </linearGradient>
+    </defs>
+    <rect width='40' height='40' rx='9' fill='#FFFFFF'/>
+    <path d='M10 20 A 10 10 0 0 1 20 10' stroke='url(%23g)' stroke-width='1.8' stroke-linecap='round' fill='none' opacity='0.8'/>
+    <path d='M20 30 A 10 10 0 0 1 10 20' stroke='url(%23g)' stroke-width='1.8' stroke-linecap='round' fill='none' opacity='0.8'/>
+    <path d='M14 20 A 6 6 0 0 1 20 14' stroke='url(%23g)' stroke-width='2' stroke-linecap='round' fill='none'/>
+    <path d='M20 26 A 6 6 0 0 1 14 20' stroke='url(%23g)' stroke-width='2' stroke-linecap='round' fill='none'/>
+    <circle cx='20' cy='20' r='2.8' fill='url(%23g)'/>
   </svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }

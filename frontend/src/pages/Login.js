@@ -46,7 +46,7 @@ export default function Login() {
             <div>
               <div className="flex items-center justify-between">
                 <label className="label-eyebrow">{t("auth_password")}</label>
-                <Link to="/forgot-password" className="text-xs text-[#B91C1C] hover:underline" data-testid="login-forgot-link">{t("auth_forgot")}</Link>
+                <Link to="/forgot-password" className="text-xs text-[#6366F1] hover:underline" data-testid="login-forgot-link">{t("auth_forgot")}</Link>
               </div>
               <input type="password" required value={password} onChange={(e)=>setPassword(e.target.value)} className="au-input mt-2" placeholder="••••••••" data-testid="login-password" />
             </div>
@@ -57,7 +57,7 @@ export default function Login() {
 
           <p className="text-sm text-[#A1A1AA] mt-6 text-center">
             {t("auth_no_account")}{" "}
-            <Link to="/register" className="text-white underline underline-offset-4 decoration-[#B91C1C]/50" data-testid="login-register-link">{t("auth_signup")}</Link>
+            <Link to="/register" className="text-white underline underline-offset-4 decoration-[#6366F1]/50" data-testid="login-register-link">{t("auth_signup")}</Link>
           </p>
         </motion.div>
       </div>

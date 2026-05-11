@@ -37,7 +37,7 @@ export default function Landing() {
       <section className="relative overflow-hidden">
         <div className="absolute inset-0 au-glow-red" />
         <div className="absolute inset-0 au-grid-bg opacity-60" />
-        <div className="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(ellipse at top, rgba(185, 28, 28, 0.20), transparent 55%)" }} />
+        <div className="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(ellipse at top, rgba(99, 102, 241, 0.20), transparent 55%)" }} />
 
         <div className="relative max-w-7xl mx-auto px-5 md:px-8 pt-20 md:pt-28 pb-24 md:pb-36">
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7 }}>
@@ -72,14 +72,14 @@ export default function Landing() {
         {/* Mock dashboard preview */}
         <div className="relative max-w-7xl mx-auto px-5 md:px-8 pb-24">
           <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.8 }} className="relative">
-            <div className="absolute -inset-1 rounded-2xl bg-gradient-to-tr from-[#B91C1C]/30 via-transparent to-transparent blur-2xl pointer-events-none" />
+            <div className="absolute -inset-1 rounded-2xl bg-gradient-to-tr from-[#6366F1]/30 via-transparent to-transparent blur-2xl pointer-events-none" />
             <div className="relative rounded-2xl border border-[#26262C] bg-[#131316] overflow-hidden shadow-2xl">
               <div className="flex items-center justify-between px-5 py-3 border-b border-[#26262C]">
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#3F3F46]" />
                   <span className="w-2.5 h-2.5 rounded-full bg-[#3F3F46]" />
                   <span className="w-2.5 h-2.5 rounded-full bg-[#3F3F46]" />
-                  <span className="text-xs text-[#71717A] ml-3 font-mono">auralia.app/editor/forest-trail</span>
+                  <span className="text-xs text-[#71717A] ml-3 font-mono">akilyecho.app/editor/forest-trail</span>
                 </div>
                 <span className="au-chip au-chip-red"><span className="au-dot au-dot-live" /> live</span>
               </div>
@@ -92,13 +92,13 @@ export default function Landing() {
                     { n: 3, t: "Ruisseau d'Argent" },
                     { n: 4, t: "Vieille chapelle" },
                   ].map((p, i) => (
-                    <div key={p.n} className={`p-2.5 rounded-lg flex items-center gap-2.5 text-sm ${i === 1 ? "bg-[#B91C1C]/15 border border-[#B91C1C]/40" : "border border-transparent hover:bg-[#1A1A1E]"}`}>
-                      <span className="w-5 h-5 rounded-full bg-[#B91C1C] text-white text-[10px] flex items-center justify-center">{p.n}</span>
+                    <div key={p.n} className={`p-2.5 rounded-lg flex items-center gap-2.5 text-sm ${i === 1 ? "bg-[#6366F1]/15 border border-[#6366F1]/40" : "border border-transparent hover:bg-[#1A1A1E]"}`}>
+                      <span className="w-5 h-5 rounded-full bg-[#6366F1] text-white text-[10px] flex items-center justify-center">{p.n}</span>
                       <span className="text-[#E4E4E7] truncate">{p.t}</span>
                     </div>
                   ))}
                 </div>
-                <div className="col-span-6 relative bg-[#0E0E11]" style={{ backgroundImage: "radial-gradient(circle at 30% 40%, rgba(185, 28, 28, 0.18), transparent 28%), radial-gradient(circle at 60% 65%, rgba(185, 28, 28, 0.12), transparent 22%)" }}>
+                <div className="col-span-6 relative bg-[#0E0E11]" style={{ backgroundImage: "radial-gradient(circle at 30% 40%, rgba(99, 102, 241, 0.18), transparent 28%), radial-gradient(circle at 60% 65%, rgba(99, 102, 241, 0.12), transparent 22%)" }}>
                   <div className="absolute inset-0 au-grid-bg opacity-40" />
                   {[
                     { x: "28%", y: "38%", n: 1 },
@@ -117,13 +117,13 @@ export default function Landing() {
                   <div className="text-base font-medium">Pierre du druide</div>
                   <div>
                     <div className="text-[11px] text-[#71717A] mb-1">{t("editor_radius")}</div>
-                    <div className="h-1 bg-[#26262C] rounded-full"><div className="h-full bg-[#B91C1C] rounded-full" style={{ width: "55%" }} /></div>
+                    <div className="h-1 bg-[#26262C] rounded-full"><div className="h-full bg-[#6366F1] rounded-full" style={{ width: "55%" }} /></div>
                     <div className="text-xs text-[#A1A1AA] mt-1">35 m</div>
                   </div>
                   <div className="rounded-lg border border-[#26262C] p-3">
                     <div className="text-[11px] text-[#71717A]">Audio · FR</div>
                     <div className="flex items-center gap-2 mt-2">
-                      <div className="w-7 h-7 rounded-full bg-[#B91C1C] text-white flex items-center justify-center"><Activity size={12} /></div>
+                      <div className="w-7 h-7 rounded-full bg-[#6366F1] text-white flex items-center justify-center"><Activity size={12} /></div>
                       <div className="flex-1 h-0.5 bg-[#26262C] rounded"><div className="h-full bg-[#F4F4F5] rounded w-1/3" /></div>
                       <span className="text-[10px] font-mono text-[#71717A]">1:42</span>
                     </div>
@@ -147,7 +147,7 @@ export default function Landing() {
             <ol className="space-y-3">
               {steps.map((s) => (
                 <li key={s.n} className="au-card p-6 flex gap-5" data-testid={`how-step-${s.n}`}>
-                  <div className="font-mono text-sm text-[#B91C1C] mt-1">{s.n}</div>
+                  <div className="font-mono text-sm text-[#6366F1] mt-1">{s.n}</div>
                   <div>
                     <div className="font-medium">{s.t}</div>
                     <div className="text-[#A1A1AA] text-sm mt-1 leading-relaxed">{s.d}</div>
@@ -164,7 +164,7 @@ export default function Landing() {
         <div className="max-w-7xl mx-auto px-5 md:px-8">
           <div className="max-w-2xl">
             <span className="label-eyebrow">{t("feat_eyebrow")}</span>
-            <h2 className="mt-3 text-4xl md:text-5xl font-medium tracking-tight">{t("feat_title_1")} <span className="text-[#B91C1C]">{t("feat_title_2")}</span>.</h2>
+            <h2 className="mt-3 text-4xl md:text-5xl font-medium tracking-tight">{t("feat_title_1")} <span className="text-[#6366F1]">{t("feat_title_2")}</span>.</h2>
           </div>
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-px bg-[#26262C] border border-[#26262C] rounded-xl mt-12 overflow-hidden">
             {features.map((f, i) => (
@@ -177,7 +177,7 @@ export default function Landing() {
                 className="bg-[#0A0A0B] p-7 hover:bg-[#131316] transition-colors"
                 data-testid={`feature-card-${i}`}
               >
-                <div className="w-9 h-9 rounded-lg bg-[#B91C1C]/15 border border-[#B91C1C]/30 flex items-center justify-center text-[#B91C1C]">
+                <div className="w-9 h-9 rounded-lg bg-[#6366F1]/15 border border-[#6366F1]/30 flex items-center justify-center text-[#6366F1]">
                   <f.icon size={16} strokeWidth={1.7} />
                 </div>
                 <div className="mt-5 font-medium">{f.title}</div>
@@ -199,7 +199,7 @@ export default function Landing() {
           <div className="grid md:grid-cols-3 gap-4 mt-12">
             {usecases.map((u, i) => (
               <div key={i} className="au-card p-7" data-testid={`usecase-${i}`}>
-                <u.icon size={22} strokeWidth={1.5} className="text-[#B91C1C]" />
+                <u.icon size={22} strokeWidth={1.5} className="text-[#6366F1]" />
                 <div className="mt-5 text-xl font-medium">{u.title}</div>
                 <div className="text-[#A1A1AA] mt-2 leading-relaxed text-sm">{u.text}</div>
               </div>
@@ -229,14 +229,14 @@ export default function Landing() {
               </ul>
               <Link to="/register" className="au-button-ghost mt-8 w-full" data-testid="pricing-free-cta">{t("plan_cta_free")}</Link>
             </div>
-            <div className="rounded-xl p-8 border border-[#B91C1C]/50 bg-gradient-to-b from-[#B91C1C]/10 to-transparent relative" data-testid="pricing-premium">
+            <div className="rounded-xl p-8 border border-[#6366F1]/50 bg-gradient-to-b from-[#6366F1]/10 to-transparent relative" data-testid="pricing-premium">
               <div className="absolute top-3 right-3 au-chip au-chip-red">Pro</div>
-              <div className="label-eyebrow text-[#FCA5A5]">{t("plan_pro_sub")}</div>
+              <div className="label-eyebrow text-[#C7D2FE]">{t("plan_pro_sub")}</div>
               <div className="mt-3 text-2xl font-medium tracking-tight">{t("plan_pro")}</div>
               <div className="mt-4 text-4xl font-medium tracking-tight">{t("plan_pro_price")}<span className="text-base text-[#71717A] font-normal">{t("plan_per_month")}</span></div>
               <ul className="mt-7 space-y-2.5 text-sm text-[#D4D4D8]">
                 {[t("plan_pro_f1"), t("plan_pro_f2"), t("plan_pro_f3"), t("plan_pro_f4"), t("plan_pro_f5"), t("plan_pro_f6")].map((line, i) => (
-                  <li key={i} className="flex items-start gap-2"><Zap size={13} className="text-[#B91C1C] mt-0.5" /> {line}</li>
+                  <li key={i} className="flex items-start gap-2"><Zap size={13} className="text-[#6366F1] mt-0.5" /> {line}</li>
                 ))}
               </ul>
               <button className="au-button-primary mt-8 w-full" data-testid="pricing-premium-cta">{t("plan_cta_pro")}</button>
@@ -249,7 +249,7 @@ export default function Landing() {
       <section className="py-24 md:py-32 border-t border-[#26262C]">
         <div className="max-w-4xl mx-auto px-5 md:px-8 text-center">
           <span className="label-eyebrow">{t("final_eyebrow")}</span>
-          <h2 className="mt-4 text-5xl md:text-6xl font-medium tracking-tight leading-[1.05]">{t("final_title_1")}<br/><span className="text-[#B91C1C]">{t("final_title_2")}</span></h2>
+          <h2 className="mt-4 text-5xl md:text-6xl font-medium tracking-tight leading-[1.05]">{t("final_title_1")}<br/><span className="text-[#6366F1]">{t("final_title_2")}</span></h2>
           <div className="mt-10 flex justify-center gap-3">
             <Link to="/register" className="au-button-primary" data-testid="footer-cta-register">{t("final_cta")} <ArrowRight size={15} /></Link>
             <a href="#how" className="au-button-ghost">{t("final_cta_2")}</a>

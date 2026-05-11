@@ -3,7 +3,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { logoDataUri } from "./Logo";
 
 // QR code with embedded Auralia logo. Downloadable as PNG.
-export function QRImage({ value, size = 220, downloadName = "auralia-qr" }) {
+export function QRImage({ value, size = 220, downloadName = "akily-echo-qr" }) {
   return (
     <QRCodeSVG
       value={value}
@@ -26,7 +26,7 @@ export function QRImage({ value, size = 220, downloadName = "auralia-qr" }) {
 }
 
 // Download QR as PNG by rendering SVG to canvas
-export function DownloadQRButton({ value, name = "auralia-qr", size = 720, className, children }) {
+export function DownloadQRButton({ value, name = "akily-echo-qr", size = 720, className, children }) {
   const ref = useRef(null);
   const onDownload = async () => {
     // Build SVG string with embedded logo manually
