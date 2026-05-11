@@ -24,6 +24,8 @@ export default function Dashboard() {
   const [creating, setCreating] = useState(false);
   const [view, setView] = useState("list");
   const [search, setSearch] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = async () => {
     if (!user?.id) return;
@@ -53,14 +55,21 @@ export default function Dashboard() {
     } finally { setCreating(false); }
   };
 
-  const onDelete = async (id, e) => {
+  const askDelete = (project, e) => {
     e?.stopPropagation();
-    if (!window.confirm(t("delete_confirm"))) return;
+    setDeleteTarget(project);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await deleteProject(id);
+      await deleteProject(deleteTarget.id);
       toast.success(t("deleted"));
-      setProjects(projects.filter(p => p.id !== id));
+      setProjects(projects.filter(p => p.id !== deleteTarget.id));
+      setDeleteTarget(null);
     } catch (e) { toast.error(e.message); }
+    finally { setDeleting(false); }
   };
 
   const limits = planFor(user);
@@ -163,13 +172,13 @@ export default function Dashboard() {
                 <div>{t("col_exp")}</div><div>{t("col_pts")}</div><div>{t("col_lang")}</div><div>{t("col_created")}</div><div className="text-right">{t("col_actions")}</div>
               </div>
               {filtered.map((p, i) => (
-                <ListRow key={p.id} project={p} onShare={()=>setShareOpen(p)} onDelete={(e)=>onDelete(p.id, e)} navigate={navigate} isLast={i === filtered.length - 1} />
+                <ListRow key={p.id} project={p} onShare={()=>setShareOpen(p)} onDelete={(e)=>askDelete(p, e)} navigate={navigate} isLast={i === filtered.length - 1} />
               ))}
             </div>
           ) : (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5" data-testid="dashboard-projects-grid">
               {filtered.map((p, i) => (
-                <GridCard key={p.id} project={p} index={i} onShare={()=>setShareOpen(p)} onDelete={(e)=>onDelete(p.id, e)} />
+                <GridCard key={p.id} project={p} index={i} onShare={()=>setShareOpen(p)} onDelete={(e)=>askDelete(p, e)} />
               ))}
             </div>
           )}
@@ -199,6 +208,7 @@ export default function Dashboard() {
             </Modal>
           )}
           {shareOpen && <ShareModal project={shareOpen} onClose={()=>setShareOpen(null)} />}
+          {deleteTarget && <DeleteConfirmModal project={deleteTarget} onClose={()=>setDeleteTarget(null)} onConfirm={confirmDelete} loading={deleting} />}
         </AnimatePresence>
       </ModalPortal>
     </div>
@@ -221,7 +231,7 @@ function ListRow({ project, onShare, onDelete, navigate, isLast }) {
         </div>
         <div className="min-w-0">
           <div className="font-medium truncate text-[var(--au-ink)]">{project.name}</div>
-          <div className="text-xs text-[var(--au-ink-mute)] truncate mt-0.5">{project.description || t("no_desc")}</div>
+          <div className="text-[11px] text-[var(--au-ink-mute)]/80 font-mono truncate mt-0.5">/e/{project.slug}</div>
         </div>
       </div>
       <div className="text-[var(--au-ink-soft)] flex items-center gap-1.5 text-xs"><MapPin size={12} className="text-[var(--au-ink-mute)]"/> {project.points_count || 0}</div>
@@ -267,7 +277,8 @@ function GridCard({ project, onShare, onDelete, index = 0 }) {
       </Link>
       <div className="p-5 flex-1 flex flex-col">
         <div className="font-medium truncate text-[var(--au-ink)]">{project.name}</div>
-        <div className="text-xs text-[var(--au-ink-mute)] mt-1 line-clamp-2 min-h-[32px]">{project.description || t("no_desc")}</div>
+        <div className="text-[11px] text-[var(--au-ink-mute)]/80 font-mono truncate mt-1">/e/{project.slug}</div>
+        <div className="text-xs text-[var(--au-ink-mute)] mt-2 line-clamp-2 min-h-[32px]">{project.description || t("no_desc")}</div>
         <div className="mt-3 text-[11px] text-[var(--au-ink-mute)]/80 font-mono">{new Date(project.created_at).toLocaleDateString()}</div>
         <div className="mt-4 flex items-center gap-1.5 pt-4 border-t border-white/[0.05]">
           <Link to={`/editor/${project.id}`} className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-full bg-white/[0.04] hover:bg-white/[0.08] text-xs text-[var(--au-ink-soft)] hover:text-white transition-all"><Edit3 size={12}/></Link>
@@ -327,12 +338,12 @@ function ShareModal({ project, onClose }) {
   return (
     <Modal onClose={onClose} testId="share-modal">
       <div className="text-2xl font-medium tracking-tight">{t("share_title")} «&nbsp;{project.name}&nbsp;»</div>
-      <p className="text-[#A1A1AA] mt-1 text-sm">{t("share_sub")}</p>
+      <p className="text-[var(--au-ink-soft)] mt-1 text-sm">{t("share_sub")}</p>
       <div className="mt-6 flex flex-col items-center">
-        <div className="bg-white p-3 rounded-xl border border-[#26262C]">
+        <div className="relative bg-white p-3 rounded-2xl shadow-[0_8px_28px_-8px_rgba(99,102,241,0.35)] ring-1 ring-[#6366F1]/15">
           <QRImage value={url} size={208} />
         </div>
-        <DownloadQRButton value={url} name={`akily-echo-${project.slug}`} className="au-button-ghost mt-3 text-xs" data-testid="share-qr-download">
+        <DownloadQRButton value={url} name={`akily-echo-${project.slug}`} className="au-button-ghost mt-4 text-xs" data-testid="share-qr-download">
           {t("share_download_qr")}
         </DownloadQRButton>
       </div>
@@ -342,6 +353,39 @@ function ShareModal({ project, onClose }) {
           <input readOnly value={url} className="au-input flex-1 text-xs font-mono" data-testid="share-url" />
           <button onClick={onCopy} className="au-button-primary text-xs" data-testid="share-copy">{t("share_copy")}</button>
         </div>
+      </div>
+    </Modal>
+  );
+}
+
+function DeleteConfirmModal({ project, onClose, onConfirm, loading }) {
+  const { t } = useI18n();
+  return (
+    <Modal onClose={onClose} testId="delete-confirm-modal">
+      <div className="flex items-start gap-4">
+        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#7F1D1D]/40 to-[#4338CA]/20 border border-[#7F1D1D]/40 flex items-center justify-center text-[#FCA5A5] flex-shrink-0">
+          <Trash2 size={18}/>
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="text-xl font-medium tracking-tight">{t("delete_title")}</div>
+          <p className="text-[var(--au-ink-soft)] mt-1.5 text-sm">{t("delete_irreversible")}</p>
+        </div>
+      </div>
+      <div className="mt-5 px-4 py-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+        <div className="text-[11px] uppercase tracking-[0.14em] text-[var(--au-ink-mute)]">{t("col_exp")}</div>
+        <div className="mt-1 font-medium truncate">{project.name}</div>
+        <div className="text-[11px] text-[var(--au-ink-mute)]/80 font-mono truncate mt-0.5">/e/{project.slug}</div>
+      </div>
+      <div className="mt-6 flex items-center justify-end gap-2">
+        <button onClick={onClose} className="au-button-ghost" data-testid="delete-cancel">{t("cancel")}</button>
+        <button
+          onClick={onConfirm}
+          disabled={loading}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-br from-[#DC2626] to-[#9F1239] text-white font-medium text-sm border border-[#7F1D1D] hover:brightness-110 shadow-[0_8px_24px_-8px_rgba(220,38,38,0.5)] transition-all disabled:opacity-50"
+          data-testid="delete-confirm"
+        >
+          <Trash2 size={14}/> {loading ? "…" : t("delete_btn")}
+        </button>
       </div>
     </Modal>
   );

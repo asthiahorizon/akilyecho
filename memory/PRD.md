@@ -16,8 +16,12 @@ Créer une application SaaS moderne appelée "Akily Echo" (initialement "Auralia
 - /app/supabase_schema.sql (DB init script — must be executed in Supabase console)
 
 ## Completed (Feb 2026 fork session)
-- [DONE] Final rebranding: all "Auralia" string references replaced by "Akily Echo" in i18n (5 langs), VisitorExperience watermark, QRCode comment, i18n localStorage key (auralia.lang → akily.lang).
-- [DONE] Dashboard modernization: floating glass stat cards, ambient indigo/violet glow, pill search bar, lighter list view with subtle dividers, gradient hover-lift grid cards, modern empty state, refreshed Modal (also used by ProjectEditor).
+- [DONE] Final rebranding: all "Auralia" references → "Akily Echo" (i18n 5 langs, watermark, QRCode, localStorage key).
+- [DONE] Dashboard modernization: floating glass stat cards, ambient indigo/violet glow, pill search bar, lighter list view, hover-lift grid cards, modern empty state, refreshed Modal.
+- [DONE] Delete confirmation as branded modal (replaces window.confirm) for projects (Dashboard) and points (ProjectEditor).
+- [DONE] Slug now visible: ProjectEditor header (clickable copy `/e/slug`), Dashboard list/grid rows (mono small text), SettingsModal (full URL with copy button).
+- [DONE] Renamed "Titre" → "Nom" in editor labels and placeholders, in all 5 languages (FR Nom, EN Name, DE Name, IT Nome, ES Nombre).
+- [DONE] Fixed QR logo data-URI double-encoding bug — Akily Echo logo (indigo/violet echo waves) now renders correctly in QR center.
 
 ## Completed (previous sessions)
 - Direct-to-Supabase migration (Auth, DB, Storage)
@@ -36,7 +40,7 @@ Créer une application SaaS moderne appelée "Akily Echo" (initialement "Auralia
 
 ## Pending user verification
 - Execute `/app/supabase_schema.sql` in Supabase SQL editor (required for tables + RLS)
-- Optionally disable "Confirm email" in Supabase Auth for smoother sign-up flow (currently new accounts must verify by email)
+- Optionally disable "Confirm email" in Supabase Auth Dashboard (currently new accounts must verify by email — blocks automated testing)
 
 ## Mocked / partial
 - Stripe checkout button (UI only — no real payment)

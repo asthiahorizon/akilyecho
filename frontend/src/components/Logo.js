@@ -46,7 +46,7 @@ export default function Logo({ className = "", size = 28, showWordmark = true, v
   );
 }
 
-// Data-URI logo for QR code embedding (white background, indigo gradient mark)
+// Data-URI logo for QR code embedding (white rounded background, indigo gradient mark)
 export function logoDataUri() {
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'>
     <defs>
@@ -55,12 +55,12 @@ export function logoDataUri() {
         <stop offset='1' stop-color='#8B5CF6'/>
       </linearGradient>
     </defs>
-    <rect width='40' height='40' rx='9' fill='#FFFFFF'/>
-    <path d='M10 20 A 10 10 0 0 1 20 10' stroke='url(%23g)' stroke-width='1.8' stroke-linecap='round' fill='none' opacity='0.8'/>
-    <path d='M20 30 A 10 10 0 0 1 10 20' stroke='url(%23g)' stroke-width='1.8' stroke-linecap='round' fill='none' opacity='0.8'/>
-    <path d='M14 20 A 6 6 0 0 1 20 14' stroke='url(%23g)' stroke-width='2' stroke-linecap='round' fill='none'/>
-    <path d='M20 26 A 6 6 0 0 1 14 20' stroke='url(%23g)' stroke-width='2' stroke-linecap='round' fill='none'/>
-    <circle cx='20' cy='20' r='2.8' fill='url(%23g)'/>
+    <rect width='40' height='40' rx='10' fill='#FFFFFF'/>
+    <path d='M10 20 A 10 10 0 0 1 20 10' stroke='url(#g)' stroke-width='1.8' stroke-linecap='round' fill='none' opacity='0.85'/>
+    <path d='M20 30 A 10 10 0 0 1 10 20' stroke='url(#g)' stroke-width='1.8' stroke-linecap='round' fill='none' opacity='0.85'/>
+    <path d='M14 20 A 6 6 0 0 1 20 14' stroke='url(#g)' stroke-width='2.2' stroke-linecap='round' fill='none'/>
+    <path d='M20 26 A 6 6 0 0 1 14 20' stroke='url(#g)' stroke-width='2.2' stroke-linecap='round' fill='none'/>
+    <circle cx='20' cy='20' r='3' fill='url(#g)'/>
   </svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
