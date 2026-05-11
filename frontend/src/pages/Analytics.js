@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
-import { BarChart3, Eye, Headphones, ArrowLeft, MapPin, ExternalLink } from "lucide-react";
+import { BarChart3, Eye, Headphones, ArrowLeft } from "lucide-react";
 import NavBar from "../components/NavBar";
 import { useAuth } from "../context/AuthContext";
 import { useI18n } from "../lib/i18n";
@@ -101,12 +101,11 @@ export default function Analytics() {
             </div>
           ) : (
             <div className="mt-5 rounded-2xl bg-[var(--au-surface)]/50 backdrop-blur-xl border border-white/[0.05] overflow-hidden" data-testid="analytics-table">
-              <div className="grid px-5 py-3 text-[11px] text-[var(--au-ink-mute)] uppercase tracking-[0.14em] font-medium border-b border-white/[0.05]" style={{ gridTemplateColumns: "1fr 100px 100px 100px 60px" }}>
+              <div className="grid px-5 py-3 text-[11px] text-[var(--au-ink-mute)] uppercase tracking-[0.14em] font-medium border-b border-white/[0.05]" style={{ gridTemplateColumns: "1fr 100px 100px 100px" }}>
                 <div>{t("col_exp")}</div>
                 <div className="text-right">{t("analytics_views")}</div>
                 <div className="text-right">{t("analytics_listens")}</div>
                 <div className="text-right">{t("analytics_engagement_short")}</div>
-                <div></div>
               </div>
               {projects.map((p, i) => {
                 const eng = p.views > 0 ? Math.round((p.listens / p.views) * 100) : 0;
@@ -154,12 +153,11 @@ function ProjectRow({ project, engagement, isLast }) {
   return (
     <div
       className={`grid items-center px-5 py-3.5 text-sm transition-colors hover:bg-white/[0.03] ${isLast ? "" : "border-b border-white/[0.04]"}`}
-      style={{ gridTemplateColumns: "1fr 100px 100px 100px 60px" }}
+      style={{ gridTemplateColumns: "1fr 100px 100px 100px" }}
       data-testid={`analytics-row-${project.id}`}
     >
       <div className="min-w-0">
         <div className="font-medium truncate text-[var(--au-ink)]">{project.name}</div>
-        <div className="text-[11px] text-[var(--au-ink-mute)]/80 font-mono truncate mt-0.5">/e/{project.slug}</div>
       </div>
       <div className="text-right text-[var(--au-ink)] flex items-center justify-end gap-1.5 text-sm">
         <Eye size={11} className="text-[var(--au-ink-mute)]"/> {project.views}
@@ -172,11 +170,6 @@ function ProjectRow({ project, engagement, isLast }) {
           <div className="h-full bg-gradient-to-r from-[#6366F1] to-[#8B5CF6]" style={{ width: `${bar}%` }} />
         </div>
         <span className="font-mono text-xs">{engagement}%</span>
-      </div>
-      <div className="flex items-center justify-end">
-        <Link to={`/e/${project.slug}`} target="_blank" rel="noreferrer" className="p-1.5 hover:bg-white/[0.06] rounded-full text-[var(--au-ink-soft)] hover:text-white" data-testid={`analytics-open-${project.id}`}>
-          <ExternalLink size={13}/>
-        </Link>
       </div>
     </div>
   );
