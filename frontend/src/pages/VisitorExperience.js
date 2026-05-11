@@ -74,7 +74,7 @@ export default function VisitorExperience() {
   }, [slug]);
 
   const projectTr = project?.translations?.find(tt => tt.language === language) || {};
-  // FREE plan = no cover. The visitor should see "Auralia" by default.
+  // FREE plan = no cover. The visitor should see "Akily Echo" by default.
   const projectName = projectTr.name || project?.name;
   const projectDesc = projectTr.description || project?.description;
   const hasCover = !!project?.cover_image;
@@ -197,7 +197,7 @@ export default function VisitorExperience() {
                   <div className="absolute inset-0 au-glow-red" />
                   <div className="absolute inset-0 au-grid-bg opacity-30" />
                   <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    <div className="text-[18vw] md:text-[12vw] font-medium tracking-[-0.05em] text-[#6366F1]/15 select-none">Auralia</div>
+                    <div className="text-[18vw] md:text-[12vw] font-medium tracking-[-0.05em] text-[#6366F1]/15 select-none">Akily Echo</div>
                   </div>
                 </>
               )}

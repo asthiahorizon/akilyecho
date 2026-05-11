@@ -2,7 +2,7 @@ import React, { useRef } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { logoDataUri } from "./Logo";
 
-// QR code with embedded Auralia logo. Downloadable as PNG.
+// QR code with embedded Akily Echo logo. Downloadable as PNG.
 export function QRImage({ value, size = 220, downloadName = "akily-echo-qr" }) {
   return (
     <QRCodeSVG
