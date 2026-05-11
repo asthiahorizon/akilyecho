@@ -22,6 +22,8 @@ from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field, EmailStr
 
+from emergentintegrations.llm.openai import OpenAITextToSpeech
+
 # ============== Config ==============
 MONGO_URL = os.environ["MONGO_URL"]
 DB_NAME = os.environ["DB_NAME"]
@@ -37,10 +39,14 @@ PLAN_LIMITS = {
     "premium": {"max_projects": 999, "max_points": 999, "max_languages": 20},
 }
 
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
+SUPABASE_SERVICE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
+SUPABASE_BUCKET = "auralia"
+
 client = AsyncIOMotorClient(MONGO_URL)
 db = client[DB_NAME]
 
-app = FastAPI(title="Auralia API")
+app = FastAPI(title="Akily Echo API")
 api_router = APIRouter(prefix="/api")
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
@@ -484,6 +490,93 @@ async def project_qr(project_id: str, user=Depends(require_user)):
 async def project_share(project_id: str, user=Depends(require_user)):
     project = await get_project_or_404(project_id, user["id"])
     return {"slug": project["slug"], "url": f"{FRONTEND_URL}/e/{project['slug']}"}
+
+# ============== Akily Echo · Supabase-backed TTS ==============
+
+class TTSIn(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+    voice: str = "nova"
+    language: str = "fr"
+    model: str = "tts-1-hd"
+
+def _supabase_user_from_token(authorization: Optional[str]) -> Dict[str, Any]:
+    """Validate a Supabase JWT (forwarded by frontend) and return the user dict."""
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Missing bearer token")
+    if not SUPABASE_URL or not SUPABASE_SERVICE_KEY:
+        raise HTTPException(status_code=500, detail="Supabase not configured")
+    token = authorization[7:]
+    resp = requests.get(
+        f"{SUPABASE_URL}/auth/v1/user",
+        headers={"Authorization": f"Bearer {token}", "apikey": SUPABASE_SERVICE_KEY},
+        timeout=15,
+    )
+    if resp.status_code != 200:
+        raise HTTPException(status_code=401, detail="Invalid Supabase token")
+    return resp.json()
+
+def _supabase_user_plan(user_id: str) -> str:
+    resp = requests.get(
+        f"{SUPABASE_URL}/rest/v1/profiles",
+        headers={"apikey": SUPABASE_SERVICE_KEY, "Authorization": f"Bearer {SUPABASE_SERVICE_KEY}"},
+        params={"id": f"eq.{user_id}", "select": "plan"},
+        timeout=15,
+    )
+    if resp.status_code != 200:
+        return "free"
+    data = resp.json()
+    if not data:
+        return "free"
+    return data[0].get("plan", "free")
+
+def _supabase_storage_upload(path: str, data: bytes, content_type: str) -> None:
+    resp = requests.post(
+        f"{SUPABASE_URL}/storage/v1/object/{SUPABASE_BUCKET}/{path}",
+        headers={
+            "Authorization": f"Bearer {SUPABASE_SERVICE_KEY}",
+            "apikey": SUPABASE_SERVICE_KEY,
+            "Content-Type": content_type,
+            "x-upsert": "true",
+        },
+        data=data,
+        timeout=60,
+    )
+    if resp.status_code >= 400:
+        raise HTTPException(status_code=500, detail=f"Storage upload failed: {resp.status_code} {resp.text[:200]}")
+
+@api_router.post("/tts/generate")
+async def tts_generate(payload: TTSIn, authorization: Optional[str] = Header(default=None)):
+    """Generate TTS audio from text, upload to Supabase storage, return public path. Pro plan only."""
+    user = _supabase_user_from_token(authorization)
+    user_id = user.get("id")
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Invalid user")
+
+    plan = _supabase_user_plan(user_id)
+    if plan != "premium":
+        raise HTTPException(status_code=403, detail="TTS generation requires the Pro plan.")
+
+    if not EMERGENT_LLM_KEY:
+        raise HTTPException(status_code=500, detail="LLM key not configured")
+
+    allowed_voices = {"alloy", "ash", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer"}
+    voice = payload.voice if payload.voice in allowed_voices else "nova"
+    model = payload.model if payload.model in {"tts-1", "tts-1-hd"} else "tts-1-hd"
+
+    tts = OpenAITextToSpeech(api_key=EMERGENT_LLM_KEY)
+    try:
+        audio_bytes = await tts.generate_speech(text=payload.text, model=model, voice=voice)
+    except Exception as e:
+        logger.exception("TTS generation failed")
+        raise HTTPException(status_code=502, detail=f"TTS provider error: {str(e)[:200]}")
+
+    if not audio_bytes:
+        raise HTTPException(status_code=502, detail="Empty audio from TTS provider")
+
+    path = f"{user_id}/audio/tts-{uuid.uuid4()}.mp3"
+    _supabase_storage_upload(path, audio_bytes, "audio/mpeg")
+
+    return {"path": path, "voice": voice, "model": model, "size": len(audio_bytes)}
 
 # ============== Health ==============
 @api_router.get("/")

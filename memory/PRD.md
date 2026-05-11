@@ -1,47 +1,48 @@
 # Akily Echo - PRD
 
 ## Original problem statement
-Créer une application SaaS moderne appelée "Akily Echo" (initialement "Auralia") permettant de créer des expériences audio immersives géolocalisées dans des lieux réels (tourisme, musées outdoor, balades, etc.). Carte Google Maps + zones GPS + audios + QR + freemium (Free vs Pro 19 CHF) + i18n (FR, EN, DE, IT, ES).
+Créer une application SaaS moderne appelée "Akily Echo" permettant de créer des expériences audio immersives géolocalisées (tourisme, musées outdoor, balades). Carte Google Maps + zones GPS + audios + QR + freemium (Free / Pro 19 CHF) + i18n (FR, EN, DE, IT, ES).
 
 ## Architecture
-- **Frontend**: React (CRA), TailwindCSS, Shadcn UI, Framer Motion, qrcode.react
-- **Backend/DB**: Supabase direct (Auth + Postgres + Storage) — no FastAPI
+- **Frontend**: React (CRA), Tailwind, Shadcn UI, Framer Motion, qrcode.react
+- **Backend**: FastAPI (réactivé) — endpoint TTS sécurisé Supabase-aware
+- **DB/Storage/Auth**: Supabase (direct frontend + service-role backend)
 - **Map**: Google Maps JS API
-- **Brand**: Akily Echo (part of Akily Suite). Indigo/violet SaaS Pro aesthetic.
+- **AI**: OpenAI TTS `tts-1-hd` via Emergent Universal LLM Key (4 voix : nova, shimmer, onyx, fable)
+- **Brand**: Akily Echo (Akily Suite), thème indigo/violet
 
-## File tree
-- /app/frontend/src/pages/{Landing,Login,Register,ForgotPassword,ResetPassword,Dashboard,ProjectEditor,VisitorExperience}.js
-- /app/frontend/src/components/{Logo,NavBar,QRCode}.js
-- /app/frontend/src/lib/{supabase,db,api,i18n,languages,utils}.js
-- /app/supabase_schema.sql (DB init script — must be executed in Supabase console)
+## Completed (Feb 2026 sessions)
+- Rebranding "Auralia" → "Akily Echo" complet (5 langs, watermark, QR logo, localStorage)
+- Dashboard modernisé (glass cards, glow, slug visible, modal delete)
+- Slug visible (header éditeur, dashboard, settings)
+- "Titre" → "Nom" dans Studio (5 langs)
+- Logo dans QR fixed
+- **NEW** Image par point (globale, langue-agnostique) — bulle + player visiteur
+- **NEW** OpenAI TTS Pro plan : génération audio par point/langue, 4 voix, via Universal Key, backend FastAPI sécurisé
+- **NEW** QR téléchargeable en SVG (vectoriel) en plus du PNG
+- **NEW** Page Analytics (vues totales + écoutes totales + taux engagement + table par projet)
+- **NEW** Tracking event sur view (page load) + listen (auto trigger ou tap)
 
-## Completed (Feb 2026 fork session)
-- [DONE] Final rebranding: all "Auralia" references → "Akily Echo" (i18n 5 langs, watermark, QRCode, localStorage key).
-- [DONE] Dashboard modernization: floating glass stat cards, ambient indigo/violet glow, pill search bar, lighter list view, hover-lift grid cards, modern empty state, refreshed Modal.
-- [DONE] Delete confirmation as branded modal (replaces window.confirm) for projects (Dashboard) and points (ProjectEditor).
-- [DONE] Slug now visible: ProjectEditor header (clickable copy `/e/slug`), Dashboard list/grid rows (mono small text), SettingsModal (full URL with copy button).
-- [DONE] Renamed "Titre" → "Nom" in editor labels and placeholders, in all 5 languages (FR Nom, EN Name, DE Name, IT Nome, ES Nombre).
-- [DONE] Fixed QR logo data-URI double-encoding bug — Akily Echo logo (indigo/violet echo waves) now renders correctly in QR center.
+## DB migration to run
+`/app/supabase_migration_v2.sql` ajoute :
+- `project_points.image_url`
+- table `project_events` (avec RLS : insert anon, select owner)
 
-## Completed (previous sessions)
-- Direct-to-Supabase migration (Auth, DB, Storage)
-- Google Maps editor with marker drag, radius zones, click-to-play popup
-- i18n FR/EN/DE/IT/ES via React context + localStorage
-- 2-tier plan logic (Free: 1 project / 5 points / 1 lang / no cover; Pro: 5 / ∞ / ∞ / cover)
-- QR code generation + canvas download with embedded logo
-- Audio ducking (ambient mutes when point audio plays)
-- Indigo/violet color theme applied to CSS variables and components
-
-## Backlog (P1 → P3)
-- **P1** AI generation for Pro plan (text + audio) — provider not chosen yet
-- **P1** Stripe checkout for 19 CHF/month Pro upgrade
-- **P2** Visitor analytics dashboard (QR scans, points listened)
-- **P3** Remove obsolete `/app/backend/` FastAPI
+## Backend
+- POST `/api/tts/generate` (Bearer Supabase token) → valide JWT, vérifie plan=premium, génère mp3, upload Supabase Storage, retourne path
+- Voix supportées : nova, shimmer, onyx, fable, alloy, ash, coral, echo, sage
+- Modèle : `tts-1-hd` (par défaut) ou `tts-1`
 
 ## Pending user verification
-- Execute `/app/supabase_schema.sql` in Supabase SQL editor (required for tables + RLS)
-- Optionally disable "Confirm email" in Supabase Auth Dashboard (currently new accounts must verify by email — blocks automated testing)
+- Exécuter `/app/supabase_migration_v2.sql` dans Supabase SQL editor
+- Désactiver éventuellement "Confirm email" dans Supabase Auth pour faciliter les tests
+- Vérifier visuellement avec `guillaume.david@icloud.com` (compte premium auto)
+
+## Backlog (P1 → P3)
+- **P1** Stripe checkout 19 CHF/mois pour passer en Pro
+- **P2** AI texte (description) générée par GPT pour les points
+- **P2** Analytics avancées (courbe 30 jours, sources, temps moyen)
+- **P3** Nettoyage du backend FastAPI (les anciens endpoints Mongo sont obsolètes mais inoffensifs)
 
 ## Mocked / partial
-- Stripe checkout button (UI only — no real payment)
-- AI feature claims in Pro plan pricing copy (not yet wired to any LLM/TTS)
+- Stripe checkout (UI mentionne 19 CHF mais pas de paiement réel)

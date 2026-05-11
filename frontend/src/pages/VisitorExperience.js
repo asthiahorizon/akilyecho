@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import { GoogleMap, useJsApiLoader, Marker, Circle, InfoWindow } from "@react-google-maps/api";
 import { motion, AnimatePresence } from "framer-motion";
 import { Headphones, Play, Pause, MapPin, Check, Volume2, VolumeX, ArrowRight } from "lucide-react";
-import { getPublicProjectBySlug } from "../lib/db";
+import { getPublicProjectBySlug, trackEvent } from "../lib/db";
 import { publicUrl } from "../lib/supabase";
 import { langMeta } from "../lib/languages";
 import { useI18n, UI_LANGUAGES } from "../lib/i18n";
@@ -69,7 +69,11 @@ export default function VisitorExperience() {
 
   useEffect(() => {
     getPublicProjectBySlug(slug)
-      .then(d => { setProject(d); setLanguage(d.languages?.[0] || "fr"); })
+      .then(d => {
+        setProject(d);
+        setLanguage(d.languages?.[0] || "fr");
+        trackEvent({ projectId: d.id, eventType: "view" });
+      })
       .catch(() => setError(t("v_not_found")));
   }, [slug]);
 
@@ -98,6 +102,7 @@ export default function VisitorExperience() {
       if (d <= pt.trigger_radius) {
         setActivePoint(pt);
         setVisited(prev => new Set(prev).add(pt.id));
+        trackEvent({ projectId: project.id, pointId: pt.id, eventType: "listen" });
         break;
       }
     }
@@ -165,6 +170,7 @@ export default function VisitorExperience() {
     if (!tappedPoint) return;
     setActivePoint(tappedPoint);
     setVisited(prev => new Set(prev).add(tappedPoint.id));
+    trackEvent({ projectId: project.id, pointId: tappedPoint.id, eventType: "listen" });
     setTappedPoint(null);
   };
 
@@ -307,22 +313,34 @@ export default function VisitorExperience() {
                     onCloseClick={()=>setTappedPoint(null)}
                     options={{ pixelOffset: new window.google.maps.Size(0, -22) }}
                   >
-                    <div style={{ padding: 4, minWidth: 200, fontFamily: "'Geist', sans-serif" }}>
-                      <div style={{ fontWeight: 600, fontSize: 14, color: "#0A0A0B" }}>
-                        {tappedPoint.translations?.find(tt => tt.language === language)?.title || `${t("editor_point")} ${(project.points || []).findIndex(p => p.id === tappedPoint.id) + 1}`}
-                      </div>
-                      {(tappedPoint.translations?.find(tt => tt.language === language)?.description) && (
-                        <div style={{ fontSize: 12, color: "#52525B", marginTop: 4, lineHeight: 1.4 }}>
-                          {tappedPoint.translations.find(tt => tt.language === language).description}
+                    <div style={{ padding: 0, minWidth: 220, maxWidth: 260, fontFamily: "'Geist', sans-serif", borderRadius: 10, overflow: "hidden" }}>
+                      {tappedPoint.image_url && (
+                        <div style={{ width: "100%", height: 120, marginBottom: 8, background: "#F4F4F5", overflow: "hidden", borderRadius: 8 }}>
+                          <img
+                            src={publicUrl(tappedPoint.image_url)}
+                            alt=""
+                            style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                            data-testid="visitor-popup-image"
+                          />
                         </div>
                       )}
-                      <button
-                        onClick={onListenTapped}
-                        style={{ marginTop: 10, width: "100%", padding: "6px 10px", background: "#6366F1", color: "#fff", border: 0, borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}
-                        data-testid="visitor-popup-listen"
-                      >
-                        ▶ {t("v_listen_btn")}
-                      </button>
+                      <div style={{ padding: tappedPoint.image_url ? "0 4px 4px" : 4 }}>
+                        <div style={{ fontWeight: 600, fontSize: 14, color: "#0A0A0B" }}>
+                          {tappedPoint.translations?.find(tt => tt.language === language)?.title || `${t("editor_point")} ${(project.points || []).findIndex(p => p.id === tappedPoint.id) + 1}`}
+                        </div>
+                        {(tappedPoint.translations?.find(tt => tt.language === language)?.description) && (
+                          <div style={{ fontSize: 12, color: "#52525B", marginTop: 4, lineHeight: 1.4 }}>
+                            {tappedPoint.translations.find(tt => tt.language === language).description}
+                          </div>
+                        )}
+                        <button
+                          onClick={onListenTapped}
+                          style={{ marginTop: 10, width: "100%", padding: "8px 10px", background: "linear-gradient(135deg, #6366F1, #8B5CF6)", color: "#fff", border: 0, borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, boxShadow: "0 4px 14px -4px rgba(99,102,241,0.55)" }}
+                          data-testid="visitor-popup-listen"
+                        >
+                          ▶ {t("v_listen_btn")}
+                        </button>
+                      </div>
                     </div>
                   </InfoWindow>
                 )}
@@ -433,6 +451,11 @@ function PlayerSheet({ point, language, index, audioRef, onClose, onPlayingChang
       {tr.audio_url && <audio ref={audioRef} src={publicUrl(tr.audio_url)} preload="auto" />}
       <div className="w-10 h-1 bg-white/15 rounded-full mx-auto mt-3" />
       <div className="px-5 pt-4 pb-7">
+        {point.image_url && (
+          <div className="w-full h-44 rounded-xl overflow-hidden mb-4 -mt-1 bg-[#1A1A2E] shadow-[0_8px_24px_-8px_rgba(0,0,0,0.6)]">
+            <img src={publicUrl(point.image_url)} alt="" className="w-full h-full object-cover" data-testid="visitor-player-image" />
+          </div>
+        )}
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="label-eyebrow flex items-center gap-2"><Check size={11} className="text-[#6366F1]"/> {t("editor_point")} {index} · {t("v_player_listen")}</div>

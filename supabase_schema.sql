@@ -37,11 +37,29 @@ create table if not exists public.project_points (
   longitude double precision not null,
   trigger_radius int default 25,
   point_order int default 0,
+  image_url text default '',
   translations jsonb default '[]'::jsonb,
   created_at timestamptz default now()
 );
 
 create index if not exists points_project_id_idx on public.project_points(project_id);
+
+-- Add image_url column if missing (idempotent migration)
+alter table public.project_points add column if not exists image_url text default '';
+
+-- ── Analytics events table ───────────────────────────────────────
+
+create table if not exists public.project_events (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid references public.projects on delete cascade not null,
+  point_id uuid references public.project_points on delete cascade,
+  event_type text not null check (event_type in ('view', 'listen')),
+  user_agent text default '',
+  created_at timestamptz default now()
+);
+
+create index if not exists events_project_id_idx on public.project_events(project_id);
+create index if not exists events_created_at_idx on public.project_events(created_at);
 
 -- ── Auto profile creation + guillaume premium ────────────────────
 
@@ -87,6 +105,7 @@ create trigger projects_touch
 alter table public.profiles enable row level security;
 alter table public.projects enable row level security;
 alter table public.project_points enable row level security;
+alter table public.project_events enable row level security;
 
 -- profiles : user can read/update own
 drop policy if exists "profiles_self_select" on public.profiles;
@@ -117,6 +136,16 @@ create policy "points_owner_all" on public.project_points
 create policy "points_public_select" on public.project_points
   for select to anon, authenticated
   using (true);
+
+-- events : anyone can insert (visitor tracking), owner can read project events
+drop policy if exists "events_anon_insert" on public.project_events;
+drop policy if exists "events_owner_select" on public.project_events;
+create policy "events_anon_insert" on public.project_events
+  for insert to anon, authenticated
+  with check (true);
+create policy "events_owner_select" on public.project_events
+  for select to authenticated
+  using (exists (select 1 from public.projects p where p.id = project_id and p.user_id = auth.uid()));
 
 -- ── Storage bucket ───────────────────────────────────────────────
 

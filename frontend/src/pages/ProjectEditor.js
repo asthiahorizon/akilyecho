@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { GoogleMap, useJsApiLoader, Marker, Circle } from "@react-google-maps/api";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
-import { ArrowLeft, Trash2, Upload, Music, Image as ImageIcon, Share2, Languages as LangIcon, X, Settings2, Plus, Search, Check, Lock } from "lucide-react";
+import { ArrowLeft, Trash2, Upload, Music, Image as ImageIcon, Share2, Languages as LangIcon, X, Settings2, Plus, Search, Check, Lock, Sparkles, Download } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { getProject, updateProject, createPoint, updatePoint as savePoint, deletePoint, uploadFile, planFor } from "../lib/db";
 import { publicUrl } from "../lib/supabase";
@@ -11,7 +11,7 @@ import { LANGUAGES, langMeta } from "../lib/languages";
 import { useI18n } from "../lib/i18n";
 import Logo from "../components/Logo";
 import { ModalPortal, Modal } from "./Dashboard";
-import { QRImage, DownloadQRButton } from "../components/QRCode";
+import { QRImage, DownloadQRButton, DownloadQRSVGButton } from "../components/QRCode";
 
 const GOOGLE_MAPS_KEY = process.env.REACT_APP_GOOGLE_MAPS_API_KEY;
 
@@ -188,6 +188,37 @@ export default function ProjectEditor() {
       updateTranslation(pid, activeLang, "audio_url", path);
     } catch (err) { toast.dismiss(tt); toast.error(err.message); }
     finally { e.target.value = ""; }
+  };
+
+  const onUploadPointImage = async (e, pid) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const tt = toast.loading(t("upload_image"));
+    try {
+      const { path } = await uploadFile(user.id, "image", file);
+      toast.dismiss(tt); toast.success(t("uploaded_image"));
+      const updated = points.map(p => p.id === pid ? { ...p, image_url: path } : p);
+      setPoints(updated);
+      try { await savePoint(pid, updated.find(p => p.id === pid)); } catch { toast.error(t("error")); }
+    } catch (err) { toast.dismiss(tt); toast.error(err.message); }
+    finally { e.target.value = ""; }
+  };
+
+  const onGenerateTTS = async (pid, voice) => {
+    if (!limits.allow_ai) { toast.error(t("ai_pro_only")); return; }
+    const point = points.find(p => p.id === pid);
+    const tr = point?.translations?.find(x => x.language === activeLang);
+    const text = (tr?.description || tr?.title || "").trim();
+    if (!text) { toast.error(t("ai_need_text")); return; }
+    const tt = toast.loading(t("ai_generating"));
+    try {
+      const { generateTTS } = await import("../lib/db");
+      const { path } = await generateTTS({ text, voice, language: activeLang });
+      toast.dismiss(tt); toast.success(t("ai_generated"));
+      updateTranslation(pid, activeLang, "audio_url", path);
+    } catch (err) {
+      toast.dismiss(tt); toast.error(err.message || t("error"));
+    }
   };
 
   const onUploadCover = async (e) => {
@@ -385,6 +416,9 @@ export default function ProjectEditor() {
                 onUpdate={(patch) => updateLocalPoint(selectedPoint.id, patch)}
                 onUpdateTranslation={(field, value) => updateTranslation(selectedPoint.id, activeLang, field, value)}
                 onUploadAudio={(e) => onUploadAudio(e, selectedPoint.id)}
+                onUploadImage={(e) => onUploadPointImage(e, selectedPoint.id)}
+                onGenerateTTS={(voice) => onGenerateTTS(selectedPoint.id, voice)}
+                canUseAI={limits.allow_ai}
                 onClose={() => setSelectedId(null)}
                 onDelete={() => onDeletePoint(selectedPoint.id)}
               />
@@ -411,12 +445,28 @@ export default function ProjectEditor() {
   );
 }
 
-function PointPanel({ point, project, index, activeLang, setActiveLang, onUpdate, onUpdateTranslation, onUploadAudio, onClose, onDelete }) {
+function PointPanel({ point, project, index, activeLang, setActiveLang, onUpdate, onUpdateTranslation, onUploadAudio, onUploadImage, onGenerateTTS, canUseAI, onClose, onDelete }) {
   const { t } = useI18n();
   const tr = point.translations?.find(tt => tt.language === activeLang) || { title: "", description: "", audio_url: "" };
   const radius = point.trigger_radius;
   const audioInputRef = useRef(null);
+  const imageInputRef = useRef(null);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiVoice, setAiVoice] = useState("nova");
+  const [aiBusy, setAiBusy] = useState(false);
   const projectLangs = project.languages.map(l => langMeta(l));
+  const TTS_VOICES = [
+    { id: "nova", label: t("ai_voice_nova"), hint: "✨" },
+    { id: "shimmer", label: t("ai_voice_shimmer"), hint: "🌅" },
+    { id: "onyx", label: t("ai_voice_onyx"), hint: "🌑" },
+    { id: "fable", label: t("ai_voice_fable"), hint: "📖" },
+  ];
+
+  const fireGenerate = async () => {
+    setAiBusy(true);
+    try { await onGenerateTTS(aiVoice); setAiOpen(false); }
+    finally { setAiBusy(false); }
+  };
 
   return (
     <div>
@@ -465,6 +515,75 @@ function PointPanel({ point, project, index, activeLang, setActiveLang, onUpdate
           </button>
           <input ref={audioInputRef} type="file" accept="audio/*" hidden onChange={onUploadAudio} />
           {tr.audio_url && <audio controls className="w-full mt-2" src={publicUrl(tr.audio_url)} data-testid="editor-point-audio-preview" />}
+
+          {/* AI TTS generation — Pro plan only */}
+          <button
+            onClick={()=>setAiOpen(v => !v)}
+            className={`mt-2 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border transition-all ${canUseAI ? "bg-gradient-to-r from-[#6366F1]/15 to-[#8B5CF6]/15 border-[#6366F1]/40 text-[#C7D2FE] hover:from-[#6366F1]/25 hover:to-[#8B5CF6]/25" : "bg-white/[0.03] border-white/[0.06] text-[var(--au-ink-mute)] cursor-not-allowed"}`}
+            disabled={!canUseAI}
+            data-testid="editor-point-ai-toggle"
+            title={canUseAI ? "" : t("ai_pro_only")}
+          >
+            <Sparkles size={12}/> {t("ai_generate_audio")} {!canUseAI && <Lock size={10}/>}
+          </button>
+
+          {aiOpen && canUseAI && (
+            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="mt-2 p-3 rounded-lg bg-[var(--au-surface-2)]/60 border border-[#6366F1]/30 space-y-2.5 overflow-hidden">
+              <div className="text-[10px] uppercase tracking-[0.14em] text-[var(--au-ink-mute)]">{t("ai_voice_pick")}</div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {TTS_VOICES.map(v => (
+                  <button
+                    key={v.id}
+                    onClick={()=>setAiVoice(v.id)}
+                    className={`px-2 py-1.5 rounded-md text-[11px] border transition-colors flex items-center gap-1.5 ${aiVoice === v.id ? "bg-[#6366F1]/25 text-white border-[#6366F1]/60" : "bg-[var(--au-surface)] text-[var(--au-ink-soft)] border-white/[0.05] hover:border-[#6366F1]/30"}`}
+                    data-testid={`editor-ai-voice-${v.id}`}
+                  >
+                    <span>{v.hint}</span> {v.label}
+                  </button>
+                ))}
+              </div>
+              <button onClick={fireGenerate} disabled={aiBusy} className="w-full au-button-primary text-xs py-2" data-testid="editor-ai-generate">
+                <Sparkles size={12}/> {aiBusy ? t("ai_generating") : t("ai_generate_now")}
+              </button>
+            </motion.div>
+          )}
+        </div>
+
+        <div>
+          <label className="label-eyebrow flex items-center gap-1"><ImageIcon size={11}/> {t("editor_point_image")}</label>
+          <div className="mt-2 grid grid-cols-[88px_1fr] gap-2">
+            <button
+              onClick={()=>imageInputRef.current?.click()}
+              className="relative h-[68px] rounded-lg bg-[var(--au-surface-2)]/70 border border-white/[0.06] hover:border-[#6366F1]/40 overflow-hidden flex items-center justify-center text-[var(--au-ink-mute)] hover:text-white transition-all group"
+              data-testid="editor-point-image-upload"
+            >
+              {point.image_url ? (
+                <>
+                  <img src={publicUrl(point.image_url)} alt="" className="w-full h-full object-cover" />
+                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/50 transition-colors flex items-center justify-center text-white opacity-0 group-hover:opacity-100">
+                    <Upload size={14}/>
+                  </div>
+                </>
+              ) : (
+                <ImageIcon size={18}/>
+              )}
+            </button>
+            <div className="flex flex-col justify-center gap-1.5">
+              <button onClick={()=>imageInputRef.current?.click()} className="au-button-soft text-xs" data-testid="editor-point-image-btn">
+                <Upload size={11}/> {point.image_url ? t("editor_replace") : t("editor_add")}
+              </button>
+              {point.image_url && (
+                <button
+                  onClick={async ()=>{ onUpdate({ image_url: "" }); try { await savePoint(point.id, { ...point, image_url: "" }); } catch (e) { toast.error(e.message); } }}
+                  className="text-[11px] text-[var(--au-ink-mute)] hover:text-[#FCA5A5] transition-colors"
+                  data-testid="editor-point-image-remove"
+                >
+                  {t("editor_remove")}
+                </button>
+              )}
+            </div>
+          </div>
+          <input ref={imageInputRef} type="file" accept="image/*" hidden onChange={onUploadImage} />
         </div>
 
         <div>
@@ -493,12 +612,15 @@ function ShareModalEditor({ project, onClose }) {
       <div className="text-2xl font-medium tracking-tight">{t("share_title")}</div>
       <p className="text-[#A1A1AA] text-sm mt-1">«&nbsp;{project.name}&nbsp;»</p>
       <div className="mt-5 flex flex-col items-center">
-        <div className="bg-white p-3 rounded-xl border border-[#26262C]">
+        <div className="relative bg-white p-3 rounded-2xl shadow-[0_8px_28px_-8px_rgba(99,102,241,0.35)] ring-1 ring-[#6366F1]/15">
           <QRImage value={url} size={208} />
         </div>
-        <DownloadQRButton value={url} name={`akily-echo-${project.slug}`} className="au-button-ghost mt-3 text-xs" data-testid="editor-share-qr-download">
-          {t("share_download_qr")}
+        <DownloadQRButton value={url} name={`akily-echo-${project.slug}`} className="au-button-ghost mt-4 text-xs" data-testid="editor-share-qr-download">
+          <Download size={11}/> {t("share_download_qr")} · {t("share_download_qr_png")}
         </DownloadQRButton>
+        <DownloadQRSVGButton value={url} name={`akily-echo-${project.slug}`} className="text-xs text-[var(--au-ink-mute)] hover:text-[#A5B4FC] underline-offset-2 hover:underline mt-2 inline-flex items-center gap-1.5" data-testid="editor-share-qr-download-svg">
+          <Download size={11}/> {t("share_download_qr")} · {t("share_download_qr_svg")}
+        </DownloadQRSVGButton>
       </div>
       <div className="mt-5">
         <label className="label-eyebrow">{t("share_link")}</label>

@@ -10,6 +10,7 @@ import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import Dashboard from "./pages/Dashboard";
 import ProjectEditor from "./pages/ProjectEditor";
+import Analytics from "./pages/Analytics";
 import VisitorExperience from "./pages/VisitorExperience";
 
 function Protected({ children }) {
@@ -39,6 +40,7 @@ export default function App() {
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/dashboard" element={<Protected><Dashboard /></Protected>} />
+            <Route path="/analytics" element={<Protected><Analytics /></Protected>} />
             <Route path="/editor/:id" element={<Protected><ProjectEditor /></Protected>} />
             <Route path="/e/:slug" element={<VisitorExperience />} />
             <Route path="*" element={<Navigate to="/" replace />} />

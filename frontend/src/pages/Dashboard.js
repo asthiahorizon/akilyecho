@@ -3,13 +3,13 @@ import { Link, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { Plus, MapPin, Languages, Trash2, Edit3, Share2, Crown, X, Search, LayoutGrid, List, Folder } from "lucide-react";
+import { Plus, MapPin, Languages, Trash2, Edit3, Share2, Crown, X, Search, LayoutGrid, List, Folder, Download, BarChart3 } from "lucide-react";
 import NavBar from "../components/NavBar";
 import { useAuth } from "../context/AuthContext";
 import { listProjects, createProject, deleteProject, planFor } from "../lib/db";
 import { publicUrl } from "../lib/supabase";
 import { useI18n } from "../lib/i18n";
-import { QRImage, DownloadQRButton } from "../components/QRCode";
+import { QRImage, DownloadQRButton, DownloadQRSVGButton } from "../components/QRCode";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -110,9 +110,14 @@ export default function Dashboard() {
               {projects.length} {t("dash_experiences")} · {totalPoints} {t("dash_points")}
             </p>
           </div>
-          <button onClick={()=>setCreateOpen(true)} className="au-button-primary self-start md:self-auto" data-testid="dashboard-new-project">
-            <Plus size={15}/> {t("dash_new")}
-          </button>
+          <div className="flex items-center gap-2 self-start md:self-auto">
+            <Link to="/analytics" className="au-button-ghost" data-testid="dashboard-analytics-link">
+              <BarChart3 size={14}/> {t("analytics_link")}
+            </Link>
+            <button onClick={()=>setCreateOpen(true)} className="au-button-primary" data-testid="dashboard-new-project">
+              <Plus size={15}/> {t("dash_new")}
+            </button>
+          </div>
         </motion.div>
 
         {/* Floating stat cards */}
@@ -344,8 +349,11 @@ function ShareModal({ project, onClose }) {
           <QRImage value={url} size={208} />
         </div>
         <DownloadQRButton value={url} name={`akily-echo-${project.slug}`} className="au-button-ghost mt-4 text-xs" data-testid="share-qr-download">
-          {t("share_download_qr")}
+          <Download size={11}/> {t("share_download_qr")} · {t("share_download_qr_png")}
         </DownloadQRButton>
+        <DownloadQRSVGButton value={url} name={`akily-echo-${project.slug}`} className="text-xs text-[var(--au-ink-mute)] hover:text-[#A5B4FC] underline-offset-2 hover:underline mt-2 inline-flex items-center gap-1.5" data-testid="share-qr-download-svg">
+          <Download size={11}/> {t("share_download_qr")} · {t("share_download_qr_svg")}
+        </DownloadQRSVGButton>
       </div>
       <div className="mt-5">
         <label className="label-eyebrow">{t("share_link")}</label>

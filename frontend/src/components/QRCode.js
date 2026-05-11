@@ -29,15 +29,11 @@ export function QRImage({ value, size = 220, downloadName = "akily-echo-qr" }) {
 export function DownloadQRButton({ value, name = "akily-echo-qr", size = 720, className, children }) {
   const ref = useRef(null);
   const onDownload = async () => {
-    // Build SVG string with embedded logo manually
-    const logoUri = logoDataUri();
-    const moduleSize = size;
-    // Use QRCodeSVG via a hidden render: we'll use the element from ref
     const svgEl = ref.current?.querySelector("svg");
     if (!svgEl) return;
     const cloned = svgEl.cloneNode(true);
-    cloned.setAttribute("width", String(moduleSize));
-    cloned.setAttribute("height", String(moduleSize));
+    cloned.setAttribute("width", String(size));
+    cloned.setAttribute("height", String(size));
     const xml = new XMLSerializer().serializeToString(cloned);
     const blob = new Blob([xml], { type: "image/svg+xml" });
     const url = URL.createObjectURL(blob);
@@ -46,12 +42,12 @@ export function DownloadQRButton({ value, name = "akily-echo-qr", size = 720, cl
     img.src = url;
     await new Promise((res) => { img.onload = res; });
     const canvas = document.createElement("canvas");
-    canvas.width = moduleSize;
-    canvas.height = moduleSize;
+    canvas.width = size;
+    canvas.height = size;
     const ctx = canvas.getContext("2d");
     ctx.fillStyle = "#FFFFFF";
-    ctx.fillRect(0, 0, moduleSize, moduleSize);
-    ctx.drawImage(img, 0, 0, moduleSize, moduleSize);
+    ctx.fillRect(0, 0, size, size);
+    ctx.drawImage(img, 0, 0, size, size);
     URL.revokeObjectURL(url);
     canvas.toBlob((b) => {
       const a = document.createElement("a");
@@ -61,6 +57,37 @@ export function DownloadQRButton({ value, name = "akily-echo-qr", size = 720, cl
       a.click();
       a.remove();
     }, "image/png");
+  };
+  return (
+    <>
+      <div ref={ref} style={{ position: "absolute", left: -99999, top: -99999 }}>
+        <QRImage value={value} size={size} />
+      </div>
+      <button onClick={onDownload} className={className}>{children}</button>
+    </>
+  );
+}
+
+// Download QR as SVG (vector, infinite resolution)
+export function DownloadQRSVGButton({ value, name = "akily-echo-qr", size = 720, className, children }) {
+  const ref = useRef(null);
+  const onDownload = () => {
+    const svgEl = ref.current?.querySelector("svg");
+    if (!svgEl) return;
+    const cloned = svgEl.cloneNode(true);
+    cloned.setAttribute("width", String(size));
+    cloned.setAttribute("height", String(size));
+    cloned.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(cloned)}`;
+    const blob = new Blob([xml], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${name}.svg`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   return (
     <>

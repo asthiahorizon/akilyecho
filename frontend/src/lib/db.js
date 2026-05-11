@@ -125,6 +125,7 @@ export async function createPoint(projectId, user, payload) {
     longitude: payload.longitude,
     trigger_radius: payload.trigger_radius || 25,
     point_order: payload.point_order ?? (count || 0),
+    image_url: payload.image_url || "",
     translations: payload.translations || [],
   };
   const { data, error } = await supabase.from("project_points").insert(row).select().single();
@@ -138,6 +139,7 @@ export async function updatePoint(pointId, payload) {
     longitude: payload.longitude,
     trigger_radius: payload.trigger_radius,
     point_order: payload.point_order,
+    image_url: payload.image_url ?? undefined,
     translations: payload.translations || [],
   }).eq("id", pointId);
   if (error) throw error;
@@ -146,6 +148,68 @@ export async function updatePoint(pointId, payload) {
 export async function deletePoint(pointId) {
   const { error } = await supabase.from("project_points").delete().eq("id", pointId);
   if (error) throw error;
+}
+
+// ── Analytics events (public insert via RLS) ──
+export async function trackEvent({ projectId, pointId = null, eventType }) {
+  if (!projectId || !eventType) return;
+  try {
+    await supabase.from("project_events").insert({
+      project_id: projectId,
+      point_id: pointId,
+      event_type: eventType,
+      user_agent: (navigator.userAgent || "").slice(0, 300),
+    });
+  } catch (_) { /* swallow analytics errors */ }
+}
+
+export async function getProjectAnalytics(userId) {
+  const { data: projects } = await supabase
+    .from("projects")
+    .select("id, name, slug")
+    .eq("user_id", userId);
+  if (!projects || projects.length === 0) return { projects: [], totals: { views: 0, listens: 0 } };
+  const ids = projects.map(p => p.id);
+  const { data: events } = await supabase
+    .from("project_events")
+    .select("project_id, point_id, event_type, created_at")
+    .in("project_id", ids)
+    .order("created_at", { ascending: false })
+    .limit(5000);
+  const ev = events || [];
+  const byProject = {};
+  projects.forEach(p => { byProject[p.id] = { ...p, views: 0, listens: 0, lastEvent: null }; });
+  ev.forEach(e => {
+    const bucket = byProject[e.project_id];
+    if (!bucket) return;
+    if (e.event_type === "view") bucket.views += 1;
+    if (e.event_type === "listen") bucket.listens += 1;
+    if (!bucket.lastEvent) bucket.lastEvent = e.created_at;
+  });
+  const list = Object.values(byProject).sort((a, b) => b.views + b.listens - (a.views + a.listens));
+  const totals = list.reduce((acc, p) => ({ views: acc.views + p.views, listens: acc.listens + p.listens }), { views: 0, listens: 0 });
+  return { projects: list, totals };
+}
+
+// ── AI Text-to-Speech (Pro plan, backend-secured) ──
+export async function generateTTS({ text, voice, language }) {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.access_token) throw new Error("Not authenticated");
+  const API = process.env.REACT_APP_BACKEND_URL;
+  const resp = await fetch(`${API}/api/tts/generate`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${session.access_token}`,
+    },
+    body: JSON.stringify({ text, voice, language }),
+  });
+  if (!resp.ok) {
+    let msg = "TTS generation failed";
+    try { const j = await resp.json(); msg = j.detail || msg; } catch (_) {}
+    throw new Error(msg);
+  }
+  return await resp.json();
 }
 
 // ── Storage ──
