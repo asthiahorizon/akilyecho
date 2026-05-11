@@ -8,6 +8,7 @@ import { useAuth } from "../context/AuthContext";
 import { getProject, updateProject, createPoint, updatePoint as savePoint, deletePoint, uploadFile, planFor } from "../lib/db";
 import { publicUrl } from "../lib/supabase";
 import { LANGUAGES, langMeta } from "../lib/languages";
+import { AMBIANCE_PRESETS, presetLabel, isPresetUrl, getPresetByUrl } from "../lib/ambiancePresets";
 import { useI18n } from "../lib/i18n";
 import Logo from "../components/Logo";
 import { ModalPortal, Modal } from "./Dashboard";
@@ -49,7 +50,7 @@ export default function ProjectEditor() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [project, setProject] = useState(null);
   const [points, setPoints] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
@@ -204,16 +205,14 @@ export default function ProjectEditor() {
     finally { e.target.value = ""; }
   };
 
-  const onGenerateTTS = async (pid, voice) => {
+  const onGenerateTTS = async (pid, voice, text) => {
     if (!limits.allow_ai) { toast.error(t("ai_pro_only")); return; }
-    const point = points.find(p => p.id === pid);
-    const tr = point?.translations?.find(x => x.language === activeLang);
-    const text = (tr?.description || tr?.title || "").trim();
-    if (!text) { toast.error(t("ai_need_text")); return; }
+    const cleanText = (text || "").trim();
+    if (!cleanText) { toast.error(t("ai_need_text")); return; }
     const tt = toast.loading(t("ai_generating"));
     try {
       const { generateTTS } = await import("../lib/db");
-      const { path } = await generateTTS({ text, voice, language: activeLang });
+      const { path } = await generateTTS({ text: cleanText, voice, language: activeLang });
       toast.dismiss(tt); toast.success(t("ai_generated"));
       updateTranslation(pid, activeLang, "audio_url", path);
     } catch (err) {
@@ -337,11 +336,53 @@ export default function ProjectEditor() {
 
           <div className="mt-6 pt-4 border-t border-[#26262C]">
             <div className="text-[11px] uppercase tracking-wider text-[#71717A] font-medium px-2 mb-2 flex items-center gap-1.5"><Music size={11}/> {t("editor_ambiance")}</div>
+
+            {/* Preset picker */}
+            <div className="grid grid-cols-2 gap-1.5">
+              {AMBIANCE_PRESETS.map(preset => {
+                const active = project.ambiance_audio === preset.url;
+                return (
+                  <button
+                    key={preset.id}
+                    onClick={() => saveProject({ ambiance_audio: active ? "" : preset.url })}
+                    className={`px-2 py-2 rounded-md text-[11px] border transition-all flex items-center gap-1.5 ${active ? "bg-[#6366F1]/20 text-white border-[#6366F1]/60 shadow-[0_0_0_1px_rgba(99,102,241,0.3)]" : "bg-[var(--au-surface)] text-[var(--au-ink-soft)] border-white/[0.05] hover:border-[#6366F1]/30 hover:text-white"}`}
+                    data-testid={`editor-ambiance-preset-${preset.id}`}
+                  >
+                    <span>{preset.hint}</span>
+                    <span className="truncate">{presetLabel(preset, lang)}</span>
+                    {active && <Check size={10} className="ml-auto text-[#A5B4FC] flex-shrink-0"/>}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-2 my-3">
+              <div className="flex-1 h-px bg-white/[0.06]" />
+              <span className="text-[10px] text-[var(--au-ink-mute)] uppercase tracking-[0.14em]">{t("editor_or_custom")}</span>
+              <div className="flex-1 h-px bg-white/[0.06]" />
+            </div>
+
             <button onClick={()=>ambianceInputRef.current?.click()} className="au-button-soft w-full text-xs" data-testid="editor-ambiance-upload">
-              <Upload size={12}/> {project.ambiance_audio ? t("editor_replace") : t("editor_add")} {t("editor_audio")}
+              <Upload size={12}/> {project.ambiance_audio && !isPresetUrl(project.ambiance_audio) ? t("editor_replace") : t("editor_add")} {t("editor_audio")}
             </button>
             <input ref={ambianceInputRef} type="file" accept="audio/*" hidden onChange={onUploadAmbiance} />
-            {project.ambiance_audio && <audio controls className="w-full mt-2" src={publicUrl(project.ambiance_audio)} />}
+            {project.ambiance_audio && (
+              <div className="mt-2">
+                {isPresetUrl(project.ambiance_audio) && (
+                  <div className="text-[10px] text-[var(--au-ink-mute)] mb-1 font-mono flex items-center gap-1">
+                    <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#6366F1]"/> {t("editor_preset_active")} · {presetLabel(getPresetByUrl(project.ambiance_audio), lang)}
+                  </div>
+                )}
+                <audio controls className="w-full" src={publicUrl(project.ambiance_audio)} />
+                <button
+                  onClick={() => saveProject({ ambiance_audio: "" })}
+                  className="mt-1 text-[10.5px] text-[var(--au-ink-mute)] hover:text-[#FCA5A5] transition-colors"
+                  data-testid="editor-ambiance-clear"
+                >
+                  {t("editor_remove")}
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="mt-6 pt-4 border-t border-[#26262C]">
@@ -417,7 +458,7 @@ export default function ProjectEditor() {
                 onUpdateTranslation={(field, value) => updateTranslation(selectedPoint.id, activeLang, field, value)}
                 onUploadAudio={(e) => onUploadAudio(e, selectedPoint.id)}
                 onUploadImage={(e) => onUploadPointImage(e, selectedPoint.id)}
-                onGenerateTTS={(voice) => onGenerateTTS(selectedPoint.id, voice)}
+                onGenerateTTS={(voice, text) => onGenerateTTS(selectedPoint.id, voice, text)}
                 canUseAI={limits.allow_ai}
                 onClose={() => setSelectedId(null)}
                 onDelete={() => onDeletePoint(selectedPoint.id)}
@@ -453,6 +494,7 @@ function PointPanel({ point, project, index, activeLang, setActiveLang, onUpdate
   const imageInputRef = useRef(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiVoice, setAiVoice] = useState("nova");
+  const [aiText, setAiText] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const projectLangs = project.languages.map(l => langMeta(l));
   const TTS_VOICES = [
@@ -462,11 +504,22 @@ function PointPanel({ point, project, index, activeLang, setActiveLang, onUpdate
     { id: "fable", label: t("ai_voice_fable"), hint: "📖" },
   ];
 
+  // When opening the AI panel, prefill the text with the current translation description (or title)
+  useEffect(() => {
+    if (aiOpen) {
+      setAiText((tr.description || tr.title || "").trim());
+    }
+  }, [aiOpen, activeLang]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const fireGenerate = async () => {
     setAiBusy(true);
-    try { await onGenerateTTS(aiVoice); setAiOpen(false); }
+    try { await onGenerateTTS(aiVoice, aiText); setAiOpen(false); }
     finally { setAiBusy(false); }
   };
+
+  const charCount = aiText.length;
+  const charLimit = 4000;
+  const overLimit = charCount > charLimit;
 
   return (
     <div>
@@ -528,21 +581,44 @@ function PointPanel({ point, project, index, activeLang, setActiveLang, onUpdate
           </button>
 
           {aiOpen && canUseAI && (
-            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="mt-2 p-3 rounded-lg bg-[var(--au-surface-2)]/60 border border-[#6366F1]/30 space-y-2.5 overflow-hidden">
-              <div className="text-[10px] uppercase tracking-[0.14em] text-[var(--au-ink-mute)]">{t("ai_voice_pick")}</div>
-              <div className="grid grid-cols-2 gap-1.5">
-                {TTS_VOICES.map(v => (
-                  <button
-                    key={v.id}
-                    onClick={()=>setAiVoice(v.id)}
-                    className={`px-2 py-1.5 rounded-md text-[11px] border transition-colors flex items-center gap-1.5 ${aiVoice === v.id ? "bg-[#6366F1]/25 text-white border-[#6366F1]/60" : "bg-[var(--au-surface)] text-[var(--au-ink-soft)] border-white/[0.05] hover:border-[#6366F1]/30"}`}
-                    data-testid={`editor-ai-voice-${v.id}`}
-                  >
-                    <span>{v.hint}</span> {v.label}
-                  </button>
-                ))}
+            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="mt-2 p-3 rounded-lg bg-[var(--au-surface-2)]/60 border border-[#6366F1]/30 space-y-3 overflow-hidden">
+              <div>
+                <label className="text-[10px] uppercase tracking-[0.14em] text-[var(--au-ink-mute)] flex items-center justify-between">
+                  <span>{t("ai_text_label")} · {langMeta(activeLang).label}</span>
+                  <span className={`font-mono ${overLimit ? "text-[#FCA5A5]" : "text-[var(--au-ink-mute)]"}`}>{charCount}/{charLimit}</span>
+                </label>
+                <textarea
+                  value={aiText}
+                  onChange={(e)=>setAiText(e.target.value)}
+                  className="au-input mt-1.5 min-h-[100px] text-[13px] leading-relaxed"
+                  placeholder={t("ai_text_ph")}
+                  data-testid="editor-ai-text"
+                />
+                <button
+                  type="button"
+                  onClick={()=>setAiText((tr.description || tr.title || "").trim())}
+                  className="mt-1 text-[10.5px] text-[var(--au-ink-mute)] hover:text-[#A5B4FC] transition-colors"
+                  data-testid="editor-ai-use-desc"
+                >
+                  {t("ai_use_description")} →
+                </button>
               </div>
-              <button onClick={fireGenerate} disabled={aiBusy} className="w-full au-button-primary text-xs py-2" data-testid="editor-ai-generate">
+              <div>
+                <div className="text-[10px] uppercase tracking-[0.14em] text-[var(--au-ink-mute)] mb-1.5">{t("ai_voice_pick")}</div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {TTS_VOICES.map(v => (
+                    <button
+                      key={v.id}
+                      onClick={()=>setAiVoice(v.id)}
+                      className={`px-2 py-1.5 rounded-md text-[11px] border transition-colors flex items-center gap-1.5 ${aiVoice === v.id ? "bg-[#6366F1]/25 text-white border-[#6366F1]/60" : "bg-[var(--au-surface)] text-[var(--au-ink-soft)] border-white/[0.05] hover:border-[#6366F1]/30"}`}
+                      data-testid={`editor-ai-voice-${v.id}`}
+                    >
+                      <span>{v.hint}</span> {v.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <button onClick={fireGenerate} disabled={aiBusy || overLimit || !aiText.trim()} className="w-full au-button-primary text-xs py-2 disabled:opacity-50" data-testid="editor-ai-generate">
                 <Sparkles size={12}/> {aiBusy ? t("ai_generating") : t("ai_generate_now")}
               </button>
             </motion.div>

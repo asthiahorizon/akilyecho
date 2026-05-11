@@ -236,7 +236,7 @@ function ListRow({ project, onShare, onDelete, navigate, isLast }) {
         </div>
         <div className="min-w-0">
           <div className="font-medium truncate text-[var(--au-ink)]">{project.name}</div>
-          <div className="text-[11px] text-[var(--au-ink-mute)]/80 font-mono truncate mt-0.5">/e/{project.slug}</div>
+          <div className="text-xs text-[var(--au-ink-mute)] truncate mt-0.5">{project.description || t("no_desc")}</div>
         </div>
       </div>
       <div className="text-[var(--au-ink-soft)] flex items-center gap-1.5 text-xs"><MapPin size={12} className="text-[var(--au-ink-mute)]"/> {project.points_count || 0}</div>
@@ -282,7 +282,6 @@ function GridCard({ project, onShare, onDelete, index = 0 }) {
       </Link>
       <div className="p-5 flex-1 flex flex-col">
         <div className="font-medium truncate text-[var(--au-ink)]">{project.name}</div>
-        <div className="text-[11px] text-[var(--au-ink-mute)]/80 font-mono truncate mt-1">/e/{project.slug}</div>
         <div className="text-xs text-[var(--au-ink-mute)] mt-2 line-clamp-2 min-h-[32px]">{project.description || t("no_desc")}</div>
         <div className="mt-3 text-[11px] text-[var(--au-ink-mute)]/80 font-mono">{new Date(project.created_at).toLocaleDateString()}</div>
         <div className="mt-4 flex items-center gap-1.5 pt-4 border-t border-white/[0.05]">
@@ -382,7 +381,6 @@ function DeleteConfirmModal({ project, onClose, onConfirm, loading }) {
       <div className="mt-5 px-4 py-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
         <div className="text-[11px] uppercase tracking-[0.14em] text-[var(--au-ink-mute)]">{t("col_exp")}</div>
         <div className="mt-1 font-medium truncate">{project.name}</div>
-        <div className="text-[11px] text-[var(--au-ink-mute)]/80 font-mono truncate mt-0.5">/e/{project.slug}</div>
       </div>
       <div className="mt-6 flex items-center justify-end gap-2">
         <button onClick={onClose} className="au-button-ghost" data-testid="delete-cancel">{t("cancel")}</button>
