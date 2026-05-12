@@ -56,6 +56,7 @@ export default function VisitorExperience() {
   const [visited, setVisited] = useState(new Set());
   const [muted, setMuted] = useState(false);
   const [isPointPlaying, setIsPointPlaying] = useState(false);
+  const [completed, setCompleted] = useState(false);
   const audioRef = useRef(null);
   const ambianceRef = useRef(null);
   const watchIdRef = useRef(null);
@@ -83,6 +84,17 @@ export default function VisitorExperience() {
   const projectDesc = projectTr.description || project?.description;
   const hasCover = !!project?.cover_image;
 
+  // Sequential progression: a point is "playable" only if all previous ones are visited.
+  const orderedPoints = project?.points || [];
+  const totalPoints = orderedPoints.length;
+  const nextRequiredIndex = orderedPoints.findIndex(p => !visited.has(p.id));
+  const isUnlocked = (point) => {
+    const idx = orderedPoints.findIndex(p => p.id === point.id);
+    if (idx < 0) return false;
+    return idx <= nextRequiredIndex || nextRequiredIndex === -1;
+  };
+  const isVisitedPoint = (point) => visited.has(point.id);
+
   useEffect(() => {
     if (step !== "live") return;
     if (!navigator.geolocation) { setGpsError(t("v_no_audio")); return; }
@@ -96,17 +108,16 @@ export default function VisitorExperience() {
 
   useEffect(() => {
     if (!userPos || !project || activePoint) return;
-    for (const pt of project.points || []) {
-      if (visited.has(pt.id)) continue;
-      const d = distanceMeters(userPos, { lat: pt.latitude, lng: pt.longitude });
-      if (d <= pt.trigger_radius) {
-        setActivePoint(pt);
-        setVisited(prev => new Set(prev).add(pt.id));
-        trackEvent({ projectId: project.id, pointId: pt.id, eventType: "listen" });
-        break;
-      }
+    // Only auto-trigger the NEXT required point in the sequence.
+    const next = orderedPoints[nextRequiredIndex];
+    if (!next) return;
+    const d = distanceMeters(userPos, { lat: next.latitude, lng: next.longitude });
+    if (d <= next.trigger_radius) {
+      setActivePoint(next);
+      setVisited(prev => new Set(prev).add(next.id));
+      trackEvent({ projectId: project.id, pointId: next.id, eventType: "listen" });
     }
-  }, [userPos, project, visited, activePoint]);
+  }, [userPos, project, visited, activePoint]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Audio ducking: when point audio plays, MUTE ambiance (= volume 0). Restore when paused/closed.
   useEffect(() => {
@@ -168,10 +179,24 @@ export default function VisitorExperience() {
   const onMarkerClick = (point) => setTappedPoint(point);
   const onListenTapped = () => {
     if (!tappedPoint) return;
+    const allowed = isVisitedPoint(tappedPoint) || isUnlocked(tappedPoint);
+    if (!allowed) return;
     setActivePoint(tappedPoint);
-    setVisited(prev => new Set(prev).add(tappedPoint.id));
-    trackEvent({ projectId: project.id, pointId: tappedPoint.id, eventType: "listen" });
+    if (!visited.has(tappedPoint.id)) {
+      setVisited(prev => new Set(prev).add(tappedPoint.id));
+      trackEvent({ projectId: project.id, pointId: tappedPoint.id, eventType: "listen" });
+    } else {
+      // Re-track a replay listen event so analytics reflect total listens.
+      trackEvent({ projectId: project.id, pointId: tappedPoint.id, eventType: "listen" });
+    }
     setTappedPoint(null);
+  };
+
+  const onPlayerClose = () => {
+    const wasLast = activePoint && totalPoints > 0 && visited.size >= totalPoints;
+    setActivePoint(null);
+    setIsPointPlaying(false);
+    if (wasLast && !completed) setCompleted(true);
   };
 
   if (error) return (
@@ -265,7 +290,10 @@ export default function VisitorExperience() {
               <div className="h-full w-full flex items-center justify-center bg-[#ECECE5] text-[#A0A0B8] text-sm">{t("loading")}</div>
             ) : (
               <GoogleMap mapContainerStyle={containerStyle} options={MAP_OPTIONS} onLoad={onMapLoad}>
-                {project.points?.map((p, i) => (
+                {project.points?.map((p, i) => {
+                  const v = visited.has(p.id);
+                  const unlocked = isUnlocked(p);
+                  return (
                   <React.Fragment key={p.id}>
                     <Marker
                       position={{ lat: p.latitude, lng: p.longitude }}
@@ -273,8 +301,8 @@ export default function VisitorExperience() {
                       icon={{
                         path: window.google?.maps.SymbolPath.CIRCLE,
                         scale: 14,
-                        fillColor: visited.has(p.id) ? "#4338CA" : "#6366F1",
-                        fillOpacity: visited.has(p.id) ? 0.6 : 1,
+                        fillColor: v ? "#10B981" : (unlocked ? "#6366F1" : "#6B7280"),
+                        fillOpacity: v ? 0.85 : (unlocked ? 1 : 0.55),
                         strokeColor: "#FFFFFF",
                         strokeWeight: 3,
                       }}
@@ -293,7 +321,7 @@ export default function VisitorExperience() {
                       }}
                     />
                   </React.Fragment>
-                ))}
+                );})}
                 {userPos && (
                   <Marker
                     position={userPos}
@@ -307,7 +335,12 @@ export default function VisitorExperience() {
                     }}
                   />
                 )}
-                {tappedPoint && (
+                {tappedPoint && (() => {
+                  const tappedIdx = orderedPoints.findIndex(p => p.id === tappedPoint.id);
+                  const isVisited = isVisitedPoint(tappedPoint);
+                  const isUnlk = isUnlocked(tappedPoint);
+                  const lockedRequiredIdx = nextRequiredIndex; // 0-based
+                  return (
                   <InfoWindow
                     position={{ lat: tappedPoint.latitude, lng: tappedPoint.longitude }}
                     onCloseClick={()=>setTappedPoint(null)}
@@ -315,35 +348,57 @@ export default function VisitorExperience() {
                   >
                     <div style={{ padding: 0, minWidth: 220, maxWidth: 260, fontFamily: "'Geist', sans-serif", borderRadius: 10, overflow: "hidden" }}>
                       {tappedPoint.image_url && (
-                        <div style={{ width: "100%", height: 120, marginBottom: 8, background: "#FAFAFD", overflow: "hidden", borderRadius: 8 }}>
+                        <div style={{ width: "100%", height: 120, marginBottom: 8, background: "#FAFAFD", overflow: "hidden", borderRadius: 8, position: "relative" }}>
                           <img
                             src={publicUrl(tappedPoint.image_url)}
                             alt=""
-                            style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                            style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", filter: !isVisited && !isUnlk ? "grayscale(1) brightness(0.7)" : "none" }}
                             data-testid="visitor-popup-image"
                           />
+                          {!isVisited && !isUnlk && (
+                            <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(30,30,54,0.55)", color: "#fff", fontSize: 22 }}>
+                              🔒
+                            </div>
+                          )}
                         </div>
                       )}
                       <div style={{ padding: tappedPoint.image_url ? "0 4px 4px" : 4 }}>
-                        <div style={{ fontWeight: 600, fontSize: 14, color: "#1E1E36" }}>
-                          {tappedPoint.translations?.find(tt => tt.language === language)?.title || `${t("editor_point")} ${(project.points || []).findIndex(p => p.id === tappedPoint.id) + 1}`}
+                        <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600, fontSize: 14, color: "#1E1E36" }}>
+                          {isVisited && <span style={{ width: 16, height: 16, borderRadius: 16, background: "#10B981", color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 10 }}>✓</span>}
+                          {tappedPoint.translations?.find(tt => tt.language === language)?.title || `${t("editor_point")} ${tappedIdx + 1}`}
                         </div>
                         {(tappedPoint.translations?.find(tt => tt.language === language)?.description) && (
                           <div style={{ fontSize: 12, color: "#8E8EA8", marginTop: 4, lineHeight: 1.4 }}>
                             {tappedPoint.translations.find(tt => tt.language === language).description}
                           </div>
                         )}
+
+                        {!isVisited && !isUnlk ? (
+                          <div style={{ marginTop: 10, padding: "8px 10px", background: "#F3F4F6", border: "1px solid #E5E7EB", borderRadius: 8, fontSize: 11, color: "#6B7280", display: "flex", alignItems: "center", gap: 6 }} data-testid="visitor-popup-locked">
+                            <span style={{ fontSize: 13 }}>🔒</span>
+                            {t("v_popup_locked").replace("{n}", String(lockedRequiredIdx + 1))}
+                          </div>
+                        ) : (
+                          <button
+                            onClick={onListenTapped}
+                            style={{ marginTop: 10, width: "100%", padding: "8px 10px", background: isVisited ? "linear-gradient(135deg, #475569, #334155)" : "linear-gradient(135deg, #6366F1, #8B5CF6)", color: "#fff", border: 0, borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, boxShadow: isVisited ? "0 4px 14px -4px rgba(71,85,105,0.45)" : "0 4px 14px -4px rgba(99,102,241,0.55)" }}
+                            data-testid={isVisited ? "visitor-popup-replay" : "visitor-popup-listen"}
+                          >
+                            {isVisited ? `↻ ${t("v_popup_replay")}` : `▶ ${t("v_listen_btn")}`}
+                          </button>
+                        )}
+
                         <button
-                          onClick={onListenTapped}
-                          style={{ marginTop: 10, width: "100%", padding: "8px 10px", background: "linear-gradient(135deg, #6366F1, #8B5CF6)", color: "#fff", border: 0, borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, boxShadow: "0 4px 14px -4px rgba(99,102,241,0.55)" }}
-                          data-testid="visitor-popup-listen"
+                          onClick={()=>setTappedPoint(null)}
+                          style={{ marginTop: 6, width: "100%", padding: "6px 10px", background: "transparent", color: "#6B7280", border: "1px solid #E5E7EB", borderRadius: 8, fontSize: 11, fontWeight: 500, cursor: "pointer" }}
+                          data-testid="visitor-popup-close"
                         >
-                          ▶ {t("v_listen_btn")}
+                          {t("v_popup_close")}
                         </button>
                       </div>
                     </div>
                   </InfoWindow>
-                )}
+                );})()}
               </GoogleMap>
             )}
 
@@ -378,8 +433,19 @@ export default function VisitorExperience() {
                   language={language}
                   index={(project.points || []).findIndex(p => p.id === activePoint.id) + 1}
                   audioRef={audioRef}
-                  onClose={()=>{ setActivePoint(null); setIsPointPlaying(false); }}
+                  onClose={onPlayerClose}
                   onPlayingChange={setIsPointPlaying}
+                />
+              )}
+            </AnimatePresence>
+
+            <AnimatePresence>
+              {completed && (
+                <CompletionModal
+                  projectName={projectName}
+                  totalPoints={totalPoints}
+                  onReplay={() => { setCompleted(false); setVisited(new Set()); }}
+                  onClose={() => setCompleted(false)}
                 />
               )}
             </AnimatePresence>
@@ -485,6 +551,45 @@ function PlayerSheet({ point, language, index, audioRef, onClose, onPlayingChang
           )}
         </div>
       </div>
+    </motion.div>
+  );
+}
+
+function CompletionModal({ projectName, totalPoints, onReplay, onClose }) {
+  const { t } = useI18n();
+  return (
+    <motion.div
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      className="absolute inset-0 z-30 flex items-center justify-center px-5"
+      style={{ background: "radial-gradient(circle at center, rgba(99,102,241,0.20) 0%, rgba(10,10,20,0.92) 70%)" }}
+      data-testid="visitor-completion-modal"
+    >
+      <motion.div
+        initial={{ y: 20, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 20, opacity: 0 }}
+        transition={{ type: "spring", damping: 22, stiffness: 240 }}
+        className="relative bg-[#1E1E36]/95 backdrop-blur-2xl border border-[#484868] rounded-3xl p-8 max-w-md w-full text-center shadow-[0_30px_80px_-20px_rgba(99,102,241,0.45)]"
+      >
+        <div className="absolute inset-0 rounded-3xl pointer-events-none" style={{ background: "linear-gradient(135deg, rgba(99,102,241,0.10), transparent 60%)" }} />
+        <div className="relative">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#6366F1] to-[#8B5CF6] flex items-center justify-center text-white mx-auto shadow-[0_10px_30px_-8px_rgba(99,102,241,0.7)]">
+            <Check size={26}/>
+          </div>
+          <div className="label-eyebrow text-[10px] text-[#A0A0B8] mt-5">{t("v_done_eyebrow")}</div>
+          <h3 className="text-2xl md:text-3xl font-medium tracking-tight mt-2 leading-tight">{t("v_done_title")}</h3>
+          <p className="text-[#D2D2E0] mt-3 text-sm leading-relaxed">
+            {t("v_done_sub").replace("{n}", String(totalPoints)).replace("{name}", projectName || "Akily Echo")}
+          </p>
+
+          <div className="mt-7 grid grid-cols-2 gap-2">
+            <button onClick={onReplay} className="au-button-soft text-xs py-2.5" data-testid="visitor-done-replay">
+              ↻ {t("v_done_replay")}
+            </button>
+            <button onClick={onClose} className="au-button-primary text-xs py-2.5" data-testid="visitor-done-close">
+              {t("v_done_close")}
+            </button>
+          </div>
+        </div>
+      </motion.div>
     </motion.div>
   );
 }
