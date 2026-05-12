@@ -268,20 +268,20 @@ export default function ProjectEditor() {
   };
 
   if (loading || !project) {
-    return <div className="min-h-screen flex items-center justify-center bg-[#0A0A0B] text-[#71717A]">{t("loading")}</div>;
+    return <div className="min-h-screen flex items-center justify-center bg-[#17172A] text-[#9494AC]">{t("loading")}</div>;
   }
 
   const projectLangMetas = project.languages.map(l => langMeta(l));
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-[#0A0A0B] text-[#F4F4F5]">
-      <div className="h-14 px-4 md:px-6 flex items-center justify-between border-b border-[#26262C] bg-[#0A0A0B] z-30 flex-shrink-0">
+    <div className="h-screen flex flex-col overflow-hidden bg-[#17172A] text-[#F8F8FC]">
+      <div className="h-14 px-4 md:px-6 flex items-center justify-between border-b border-[#3A3A55] bg-[#17172A] z-30 flex-shrink-0">
         <div className="flex items-center gap-3 min-w-0">
-          <Link to="/dashboard" className="p-1.5 hover:bg-[#26262C] rounded-md text-[#A1A1AA] hover:text-white" data-testid="editor-back"><ArrowLeft size={16}/></Link>
+          <Link to="/dashboard" className="p-1.5 hover:bg-[#3A3A55] rounded-md text-[#C6C6D8] hover:text-white" data-testid="editor-back"><ArrowLeft size={16}/></Link>
           <div className="hidden md:block"><Logo size={18}/></div>
-          <div className="h-4 w-px bg-[#26262C] hidden md:block" />
+          <div className="h-4 w-px bg-[#3A3A55] hidden md:block" />
           <div className="flex flex-col min-w-0">
-            <input value={project.name} onChange={(e)=>setProject({...project, name: e.target.value})} onBlur={()=>saveProject()} className="font-medium text-base bg-transparent outline-none truncate min-w-0 hover:bg-[#131316] focus:bg-[#131316] px-2 py-1 rounded-md" data-testid="editor-project-name" />
+            <input value={project.name} onChange={(e)=>setProject({...project, name: e.target.value})} onBlur={()=>saveProject()} className="font-medium text-base bg-transparent outline-none truncate min-w-0 hover:bg-[#20203A] focus:bg-[#20203A] px-2 py-1 rounded-md" data-testid="editor-project-name" />
             <button
               type="button"
               onClick={() => { navigator.clipboard.writeText(`${window.location.origin}/e/${project.slug}`); toast.success(t("share_copied")); }}
@@ -301,27 +301,27 @@ export default function ProjectEditor() {
       </div>
 
       <div className="flex-1 grid grid-cols-1 md:grid-cols-[260px_1fr] lg:grid-cols-[260px_1fr_380px] overflow-hidden">
-        <aside className="border-r border-[#26262C] bg-[#0E0E11] overflow-y-auto p-4 hidden md:block">
-          <div className="text-[11px] uppercase tracking-wider text-[#71717A] font-medium px-2 mb-2">{t("editor_points")} · {points.length}</div>
+        <aside className="border-r border-[#3A3A55] bg-[#1A1A2E] overflow-y-auto p-4 hidden md:block">
+          <div className="text-[11px] uppercase tracking-wider text-[#9494AC] font-medium px-2 mb-2">{t("editor_points")} · {points.length}</div>
           <div className="space-y-0.5">
             {points.map((p, i) => {
               const tr = p.translations?.find(tt => tt.language === activeLang) || p.translations?.[0];
               return (
-                <button key={p.id} onClick={()=>setSelectedId(p.id)} className={`w-full text-left p-2 rounded-md text-sm transition-colors flex items-center gap-2.5 ${selectedId === p.id ? "bg-[#6366F1]/15 border border-[#6366F1]/40" : "border border-transparent hover:bg-[#1A1A1E]"}`} data-testid={`editor-point-list-${p.id}`}>
+                <button key={p.id} onClick={()=>setSelectedId(p.id)} className={`w-full text-left p-2 rounded-md text-sm transition-colors flex items-center gap-2.5 ${selectedId === p.id ? "bg-[#6366F1]/15 border border-[#6366F1]/40" : "border border-transparent hover:bg-[#2A2A48]"}`} data-testid={`editor-point-list-${p.id}`}>
                   <span className="w-5 h-5 rounded-full bg-[#6366F1] text-white text-[10px] flex items-center justify-center flex-shrink-0">{i+1}</span>
                   <span className="truncate">{tr?.title || `${t("editor_point")} ${i+1}`}</span>
                 </button>
               );
             })}
             {points.length === 0 && (
-              <div className="text-xs text-[#71717A] p-3 border border-dashed border-[#26262C] rounded-md text-center">{t("editor_no_points")}</div>
+              <div className="text-xs text-[#9494AC] p-3 border border-dashed border-[#3A3A55] rounded-md text-center">{t("editor_no_points")}</div>
             )}
           </div>
 
-          <div className="mt-6 pt-4 border-t border-[#26262C]">
-            <div className="text-[11px] uppercase tracking-wider text-[#71717A] font-medium px-2 mb-2 flex items-center justify-between">
+          <div className="mt-6 pt-4 border-t border-[#3A3A55]">
+            <div className="text-[11px] uppercase tracking-wider text-[#9494AC] font-medium px-2 mb-2 flex items-center justify-between">
               <span className="flex items-center gap-1.5"><LangIcon size={11}/> {t("editor_languages")} · {project.languages.length}</span>
-              {limits.max_languages > 1 && (<button onClick={()=>setLangPickerOpen(true)} className="text-[#A1A1AA] hover:text-white" data-testid="editor-add-lang"><Plus size={12}/></button>)}
+              {limits.max_languages > 1 && (<button onClick={()=>setLangPickerOpen(true)} className="text-[#C6C6D8] hover:text-white" data-testid="editor-add-lang"><Plus size={12}/></button>)}
             </div>
             <div className="flex flex-wrap gap-1.5">
               {projectLangMetas.map(l => (
@@ -334,8 +334,8 @@ export default function ProjectEditor() {
             </div>
           </div>
 
-          <div className="mt-6 pt-4 border-t border-[#26262C]">
-            <div className="text-[11px] uppercase tracking-wider text-[#71717A] font-medium px-2 mb-2 flex items-center gap-1.5"><Music size={11}/> {t("editor_ambiance")}</div>
+          <div className="mt-6 pt-4 border-t border-[#3A3A55]">
+            <div className="text-[11px] uppercase tracking-wider text-[#9494AC] font-medium px-2 mb-2 flex items-center gap-1.5"><Music size={11}/> {t("editor_ambiance")}</div>
 
             {/* Preset picker */}
             <div className="grid grid-cols-2 gap-1.5">
@@ -387,22 +387,22 @@ export default function ProjectEditor() {
             )}
           </div>
 
-          <div className="mt-6 pt-4 border-t border-[#26262C]">
-            <div className="text-[11px] uppercase tracking-wider text-[#71717A] font-medium px-2 mb-2 flex items-center gap-1.5">{t("editor_cover")} {!limits.allow_cover && <Lock size={10} className="text-[#6366F1]" />}</div>
+          <div className="mt-6 pt-4 border-t border-[#3A3A55]">
+            <div className="text-[11px] uppercase tracking-wider text-[#9494AC] font-medium px-2 mb-2 flex items-center gap-1.5">{t("editor_cover")} {!limits.allow_cover && <Lock size={10} className="text-[#6366F1]" />}</div>
             {limits.allow_cover ? (
               <>
-                <button onClick={()=>coverInputRef.current?.click()} className="w-full h-24 rounded-md border border-dashed border-[#26262C] flex items-center justify-center bg-[#131316] overflow-hidden relative group hover:border-[#34343A]" data-testid="editor-cover-upload">
+                <button onClick={()=>coverInputRef.current?.click()} className="w-full h-24 rounded-md border border-dashed border-[#3A3A55] flex items-center justify-center bg-[#20203A] overflow-hidden relative group hover:border-[#34343A]" data-testid="editor-cover-upload">
                   {project.cover_image ? (
                     <img src={publicUrl(project.cover_image)} alt="cover" className="w-full h-full object-cover" />
                   ) : (
-                    <div className="text-center text-[#71717A] text-xs flex flex-col items-center gap-1"><ImageIcon size={16}/> {t("editor_add")}</div>
+                    <div className="text-center text-[#9494AC] text-xs flex flex-col items-center gap-1"><ImageIcon size={16}/> {t("editor_add")}</div>
                   )}
                   <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs">{t("editor_replace")}</div>
                 </button>
                 <input ref={coverInputRef} type="file" accept="image/*" hidden onChange={onUploadCover} />
               </>
             ) : (
-              <div className="w-full h-20 rounded-md border border-dashed border-[#26262C] flex items-center justify-center bg-[#131316] text-[11px] text-[#71717A] text-center px-3" data-testid="editor-cover-locked">
+              <div className="w-full h-20 rounded-md border border-dashed border-[#3A3A55] flex items-center justify-center bg-[#20203A] text-[11px] text-[#9494AC] text-center px-3" data-testid="editor-cover-locked">
                 <span className="flex items-center gap-1.5"><Lock size={11}/> {t("editor_no_cover_free")}</span>
               </div>
             )}
@@ -411,7 +411,7 @@ export default function ProjectEditor() {
 
         <div className="relative">
           {!mapsLoaded ? (
-            <div className="h-full w-full flex items-center justify-center bg-[#0E0E11] text-[#71717A] text-sm">{t("loading")}</div>
+            <div className="h-full w-full flex items-center justify-center bg-[#1A1A2E] text-[#9494AC] text-sm">{t("loading")}</div>
           ) : (
             <GoogleMap mapContainerStyle={containerStyle} options={MAP_OPTIONS} onLoad={onMapLoad} onClick={onMapClick}>
               {points.map((p, i) => (
@@ -440,7 +440,7 @@ export default function ProjectEditor() {
               ))}
             </GoogleMap>
           )}
-          <div className="absolute top-3 left-3 right-3 md:left-auto md:right-3 md:max-w-xs au-glass border border-[#26262C] rounded-lg p-3 text-xs pointer-events-none z-10">
+          <div className="absolute top-3 left-3 right-3 md:left-auto md:right-3 md:max-w-xs au-glass border border-[#3A3A55] rounded-lg p-3 text-xs pointer-events-none z-10">
             <div className="label-eyebrow text-[10px]">{t("editor_tip_t")}</div>
             <div className="mt-0.5 text-[#E4E4E7]">{t("editor_tip_d")}</div>
           </div>
@@ -448,7 +448,7 @@ export default function ProjectEditor() {
 
         <AnimatePresence>
           {selectedPoint && (
-            <motion.aside initial={{ x: 30, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 30, opacity: 0 }} className="border-l border-[#26262C] bg-[#0E0E11] overflow-y-auto p-5 absolute right-0 top-0 bottom-0 w-full max-w-[400px] lg:relative lg:max-w-none z-20" data-testid="editor-point-panel">
+            <motion.aside initial={{ x: 30, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 30, opacity: 0 }} className="border-l border-[#3A3A55] bg-[#1A1A2E] overflow-y-auto p-5 absolute right-0 top-0 bottom-0 w-full max-w-[400px] lg:relative lg:max-w-none z-20" data-testid="editor-point-panel">
               <PointPanel
                 key={selectedPoint.id}
                 point={selectedPoint}
@@ -535,14 +535,14 @@ function PointPanel({ point, project, index, activeLang, setActiveLang, onUpdate
           <div className="w-7 h-7 rounded-full bg-[#6366F1] text-white text-xs flex items-center justify-center">{index}</div>
           <div className="text-base font-medium">{t("editor_point")} {index}</div>
         </div>
-        <button onClick={onClose} className="p-1.5 hover:bg-[#26262C] rounded-md text-[#A1A1AA] hover:text-white" data-testid="editor-point-close"><X size={14}/></button>
+        <button onClick={onClose} className="p-1.5 hover:bg-[#3A3A55] rounded-md text-[#C6C6D8] hover:text-white" data-testid="editor-point-close"><X size={14}/></button>
       </div>
 
-      <div className="mt-5 flex border-b border-[#26262C] gap-3 overflow-x-auto pb-px">
+      <div className="mt-5 flex border-b border-[#3A3A55] gap-3 overflow-x-auto pb-px">
         {projectLangs.map(l => {
           const active = activeLang === l.code;
           return (
-            <button key={l.code} onClick={()=>setActiveLang(l.code)} className={`pb-2 text-xs font-medium uppercase tracking-wider transition-colors whitespace-nowrap ${active ? "text-white border-b-2 border-[#6366F1] -mb-px" : "text-[#71717A] hover:text-white"}`} data-testid={`editor-tab-${l.code}`}>
+            <button key={l.code} onClick={()=>setActiveLang(l.code)} className={`pb-2 text-xs font-medium uppercase tracking-wider transition-colors whitespace-nowrap ${active ? "text-white border-b-2 border-[#6366F1] -mb-px" : "text-[#9494AC] hover:text-white"}`} data-testid={`editor-tab-${l.code}`}>
               <span className="font-mono mr-1.5 opacity-70">{l.flag}</span>
               {l.label}
             </button>
@@ -677,7 +677,7 @@ function PointPanel({ point, project, index, activeLang, setActiveLang, onUpdate
           </div>
         </div>
 
-        <div className="pt-4 border-t border-[#26262C]">
+        <div className="pt-4 border-t border-[#3A3A55]">
           <button onClick={onDelete} className="au-button-soft w-full text-xs hover:!text-[#C7D2FE] hover:!border-[#4338CA]" data-testid="editor-point-delete">
             <Trash2 size={12}/> {t("editor_delete_point")}
           </button>
@@ -693,7 +693,7 @@ function ShareModalEditor({ project, onClose }) {
   return (
     <Modal onClose={onClose} testId="editor-share-modal">
       <div className="text-2xl font-medium tracking-tight">{t("share_title")}</div>
-      <p className="text-[#A1A1AA] text-sm mt-1">«&nbsp;{project.name}&nbsp;»</p>
+      <p className="text-[#C6C6D8] text-sm mt-1">«&nbsp;{project.name}&nbsp;»</p>
       <div className="mt-5 flex flex-col items-center">
         <div className="relative bg-white p-3 rounded-2xl shadow-[0_8px_28px_-8px_rgba(99,102,241,0.35)] ring-1 ring-[#6366F1]/15">
           <QRImage value={url} size={208} />
@@ -734,11 +734,11 @@ function SettingsModal({ project, setProject, saveProject, onClose }) {
   return (
     <Modal onClose={onClose} testId="editor-settings-modal">
       <div className="text-2xl font-medium tracking-tight">{t("settings_title")}</div>
-      <p className="text-[#A1A1AA] text-sm mt-1">{t("settings_sub")}</p>
+      <p className="text-[#C6C6D8] text-sm mt-1">{t("settings_sub")}</p>
 
-      <div className="mt-6 flex border-b border-[#26262C] gap-3 overflow-x-auto pb-px">
+      <div className="mt-6 flex border-b border-[#3A3A55] gap-3 overflow-x-auto pb-px">
         {projectLangs.map(l => (
-          <button key={l.code} onClick={()=>setActiveLang(l.code)} className={`pb-2 text-xs font-medium uppercase tracking-wider transition-colors whitespace-nowrap ${activeLang === l.code ? "text-white border-b-2 border-[#6366F1] -mb-px" : "text-[#71717A] hover:text-white"}`} data-testid={`settings-tab-${l.code}`}>
+          <button key={l.code} onClick={()=>setActiveLang(l.code)} className={`pb-2 text-xs font-medium uppercase tracking-wider transition-colors whitespace-nowrap ${activeLang === l.code ? "text-white border-b-2 border-[#6366F1] -mb-px" : "text-[#9494AC] hover:text-white"}`} data-testid={`settings-tab-${l.code}`}>
             <span className="font-mono mr-1.5 opacity-70">{l.flag}</span>
             {l.label}
           </button>
@@ -749,7 +749,7 @@ function SettingsModal({ project, setProject, saveProject, onClose }) {
         <div>
           <label className="label-eyebrow">{t("settings_name_for")} · {langMeta(activeLang).label}</label>
           <input value={tr.name || ""} onChange={(e)=>updateTr(activeLang, "name", e.target.value)} onBlur={()=>saveProject()} className="au-input mt-2" placeholder={project.name} data-testid="settings-translation-name" />
-          <div className="text-[11px] text-[#71717A] mt-1">{t("settings_name_hint")} « {project.name} »</div>
+          <div className="text-[11px] text-[#9494AC] mt-1">{t("settings_name_hint")} « {project.name} »</div>
         </div>
         <div>
           <label className="label-eyebrow">{t("settings_desc_for")} · {langMeta(activeLang).label}</label>
@@ -823,9 +823,9 @@ function LanguagePickerModal({ selected, onToggle, max, onClose }) {
   return (
     <Modal onClose={onClose} testId="lang-picker-modal">
       <div className="text-2xl font-medium tracking-tight">{t("lang_picker_title")}</div>
-      <p className="text-[#A1A1AA] text-sm mt-1">{LANGUAGES.length} {t("lang_picker_sub_a")} · {selected.length} {t("lang_picker_sub_b")} {max < 200 && `· max ${max}`}</p>
+      <p className="text-[#C6C6D8] text-sm mt-1">{LANGUAGES.length} {t("lang_picker_sub_a")} · {selected.length} {t("lang_picker_sub_b")} {max < 200 && `· max ${max}`}</p>
       <div className="mt-5 relative">
-        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#71717A]" />
+        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9494AC]" />
         <input value={search} onChange={(e)=>setSearch(e.target.value)} placeholder={t("lang_picker_search")} className="au-input pl-9 text-sm" data-testid="lang-picker-search" autoFocus />
       </div>
       <div className="mt-4 max-h-[50vh] overflow-y-auto -mx-2">
@@ -833,7 +833,7 @@ function LanguagePickerModal({ selected, onToggle, max, onClose }) {
           {filtered.map(l => {
             const active = selected.includes(l.code);
             return (
-              <button key={l.code} onClick={()=>onToggle(l.code)} className={`px-3 py-2 rounded-md text-xs border transition-colors flex items-center gap-2 ${active ? "bg-[#6366F1]/15 text-white border-[#6366F1]/40" : "bg-[#0E0E11] text-[#A1A1AA] border-[#26262C] hover:border-[#34343A] hover:text-white"}`} data-testid={`lang-picker-${l.code}`}>
+              <button key={l.code} onClick={()=>onToggle(l.code)} className={`px-3 py-2 rounded-md text-xs border transition-colors flex items-center gap-2 ${active ? "bg-[#6366F1]/15 text-white border-[#6366F1]/40" : "bg-[#1A1A2E] text-[#C6C6D8] border-[#3A3A55] hover:border-[#34343A] hover:text-white"}`} data-testid={`lang-picker-${l.code}`}>
                 {active && <Check size={11} className="text-[#6366F1]" />}
                 <span className="font-mono opacity-60">{l.flag}</span>
                 <span className="truncate">{l.label}</span>

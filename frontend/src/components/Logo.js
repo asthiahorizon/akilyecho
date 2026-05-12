@@ -4,7 +4,7 @@ import React from "react";
 // Logo: stylised concentric soundwave forming an "echo" radiating from a central node
 export default function Logo({ className = "", size = 28, showWordmark = true, variant = "default", showSuite = true }) {
   const isDark = variant === "dark";
-  const ink = isDark ? "#0A0A0F" : "#F4F4F7";
+  const ink = isDark ? "#0A0A0F" : "#F8F8FC";
   const muted = isDark ? "#525266" : "#8A8AA0";
   const indigo = "#6366F1";
   const violet = "#8B5CF6";

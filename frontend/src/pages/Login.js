@@ -26,7 +26,7 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen relative overflow-hidden bg-[#0A0A0B]">
+    <div className="min-h-screen relative overflow-hidden bg-[#17172A]">
       <div className="absolute inset-0 au-glow-red pointer-events-none" />
       <div className="absolute inset-0 au-grid-bg opacity-40 pointer-events-none" />
       <div className="absolute top-4 right-4 z-10"><LangSwitcher /></div>
@@ -35,7 +35,7 @@ export default function Login() {
           <Link to="/"><Logo size={20} /></Link>
           <div className="mt-12">
             <h1 className="text-3xl md:text-4xl font-medium tracking-tight">{t("auth_welcome_back")}</h1>
-            <p className="text-[#A1A1AA] mt-2 text-sm">{t("auth_login_sub")}</p>
+            <p className="text-[#C6C6D8] mt-2 text-sm">{t("auth_login_sub")}</p>
           </div>
 
           <form onSubmit={onSubmit} className="mt-8 space-y-4 au-card-elevated p-7">
@@ -55,7 +55,7 @@ export default function Login() {
             </button>
           </form>
 
-          <p className="text-sm text-[#A1A1AA] mt-6 text-center">
+          <p className="text-sm text-[#C6C6D8] mt-6 text-center">
             {t("auth_no_account")}{" "}
             <Link to="/register" className="text-white underline underline-offset-4 decoration-[#6366F1]/50" data-testid="login-register-link">{t("auth_signup")}</Link>
           </p>
