@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field, EmailStr
 
 from emergentintegrations.llm.openai import OpenAITextToSpeech
 from emergentintegrations.payments.stripe.checkout import StripeCheckout, CheckoutSessionRequest
+import stripe
 
 # ============== Config ==============
 MONGO_URL = os.environ["MONGO_URL"]
@@ -667,29 +668,40 @@ async def create_checkout(payload: CheckoutIn, request: Request, authorization: 
     return {"url": session.url, "session_id": session.session_id}
 
 async def _apply_plan_if_paid(session_id: str) -> Dict[str, Any]:
-    """Idempotent: marks transaction paid and upgrades the user plan exactly once."""
+    """Idempotent: marks transaction paid and upgrades the user plan exactly once.
+    Uses the stripe SDK directly to bypass an emergentintegrations Pydantic validation bug
+    where Stripe's StripeObject metadata is rejected by the SDK's response model.
+    """
     record = await db.payment_transactions.find_one({"session_id": session_id})
     if not record:
         return {"payment_status": "unknown", "status": "unknown"}
     if record.get("plan_applied"):
         return {"payment_status": record.get("payment_status"), "status": record.get("status"), "already_applied": True}
 
-    checkout = StripeCheckout(api_key=STRIPE_API_KEY, webhook_url="")
+    stripe.api_key = STRIPE_API_KEY
+    # Match emergentintegrations proxy when using the test placeholder key
+    if "sk_test_emergent" in (STRIPE_API_KEY or ""):
+        stripe.api_base = "https://integrations.emergentagent.com/stripe"
     try:
-        status = await checkout.get_checkout_status(session_id)
+        session = stripe.checkout.Session.retrieve(session_id)
     except Exception as e:
         logger.exception("Stripe status check failed")
         return {"payment_status": "error", "error": str(e)[:200]}
 
+    payment_status = session.get("payment_status", "unpaid")
+    status = session.get("status", "open")
+    metadata = dict(session.get("metadata") or {})
+    amount_total = (session.get("amount_total") or 0) / 100.0 if session.get("amount_total") else None
+    currency = session.get("currency")
+
     await db.payment_transactions.update_one(
         {"session_id": session_id},
-        {"$set": {"payment_status": status.payment_status, "status": status.status, "updated_at": now_iso()}},
+        {"$set": {"payment_status": payment_status, "status": status, "updated_at": now_iso()}},
     )
 
-    if status.payment_status == "paid":
-        meta = status.metadata or {}
-        user_id = meta.get("user_id") or record.get("user_id")
-        plan = meta.get("plan", "premium")
+    if payment_status == "paid":
+        user_id = metadata.get("user_id") or record.get("user_id")
+        plan = metadata.get("plan", "premium")
         if user_id:
             _supabase_set_plan(user_id, plan)
             await db.payment_transactions.update_one(
@@ -697,7 +709,7 @@ async def _apply_plan_if_paid(session_id: str) -> Dict[str, Any]:
                 {"$set": {"plan_applied": True, "plan_applied_at": now_iso()}},
             )
 
-    return {"payment_status": status.payment_status, "status": status.status, "amount": status.amount_total, "currency": status.currency}
+    return {"payment_status": payment_status, "status": status, "amount": amount_total, "currency": currency}
 
 @api_router.get("/payments/status/{session_id}")
 async def payment_status(session_id: str):
@@ -705,20 +717,32 @@ async def payment_status(session_id: str):
 
 @api_router.post("/webhook/stripe")
 async def stripe_webhook(request: Request):
+    """Stripe webhook handler. Uses raw stripe SDK to avoid emergentintegrations Pydantic bug
+    on StripeObject metadata. Signature verification optional (STRIPE_WEBHOOK_SECRET env)."""
     if not STRIPE_API_KEY:
         raise HTTPException(status_code=500, detail="Stripe not configured")
     body = await request.body()
     signature = request.headers.get("Stripe-Signature", "")
-    host_url = str(request.base_url)
-    checkout = StripeCheckout(api_key=STRIPE_API_KEY, webhook_url=f"{host_url}api/webhook/stripe")
+    secret = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
+    stripe.api_key = STRIPE_API_KEY
+
     try:
-        event = await checkout.handle_webhook(body, signature)
+        if secret:
+            event = stripe.Webhook.construct_event(body, signature, secret)
+        else:
+            # No secret configured (e.g. dev) — parse without verification
+            import json as _json
+            event = _json.loads(body.decode("utf-8"))
     except Exception as e:
-        logger.exception("Stripe webhook handling failed")
+        logger.exception("Stripe webhook parse failed")
         raise HTTPException(status_code=400, detail=f"Webhook error: {str(e)[:200]}")
-    if event.session_id:
-        await _apply_plan_if_paid(event.session_id)
-    return {"received": True, "event_id": event.event_id}
+
+    obj = (event.get("data") or {}).get("object") or {}
+    session_id = obj.get("id") if obj.get("object") == "checkout.session" else None
+    event_type = event.get("type", "")
+    if session_id and event_type.startswith("checkout.session"):
+        await _apply_plan_if_paid(session_id)
+    return {"received": True, "event_id": event.get("id")}
 
 # ============== Health ==============
 @api_router.get("/")

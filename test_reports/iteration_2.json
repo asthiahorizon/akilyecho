@@ -1,0 +1,61 @@
+{
+  "summary": "Re-ran E2E Stripe Free→Pro flow after E1's fix (raw stripe.checkout.Session.retrieve with stripe.api_base pointed at Emergent proxy). UI flow still works perfectly end-to-end (login, dashboard, CTA, Stripe form, payment submit, redirect back to /dashboard?checkout=success). Stripe charged a NEW test payment (session cs_test_a17sqmm1XgFMYEJkcBrGVqkri3LRnO0lla2Uo7mP8ThHZm8K47yiycgdMP, CHF 19.00, confirmed PAID). However badge still does NOT upgrade to Pro — backend now fails with a DIFFERENT error: the Emergent Stripe proxy is load-balanced across multiple test-mode Stripe accounts, so retrieve-by-id returns 404 'No such checkout.session' on most attempts. Additionally, a secondary code bug emerged: even when retrieve succeeds, server.py line 691 calls session.get('payment_status', ...) which throws AttributeError because stripe-python 15.x StripeObject does NOT implement .get() (its __getattr__ raises AttributeError on missing keys).",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "GET /api/payments/status/{session_id}",
+        "issue": "Emergent Stripe proxy at https://integrations.emergentagent.com/stripe load-balances across multiple test Stripe accounts. stripe.checkout.Session.retrieve() therefore returns 404 'No such checkout.session' for most attempts (verified: 4/5 retries 404, 1/5 succeeds with payment_status=paid). A single non-retried .retrieve() call (current implementation) will almost always fail → returns {payment_status:'error'} → frontend polls 8 times in 12s and gives up → user stays Free despite successful Stripe payment.",
+        "priority": "CRITICAL"
+      },
+      {
+        "endpoint": "GET /api/payments/status/{session_id} (server.py line 691)",
+        "issue": "session.get('payment_status', 'unpaid') raises AttributeError: get. stripe.StripeObject overrides __getattr__ to raise AttributeError for missing attrs and does NOT expose a dict-like .get() method. Use session['payment_status'] (subscript) or session.payment_status (attribute) instead. Same applies to .get('status'), .get('metadata'), .get('amount_total'), .get('currency') on lines 691-695. Confirmed in backend logs: 'AttributeError: get' at server.py:691.",
+        "priority": "HIGH"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "GET /api/payments/status/{session_id}",
+        "issue": "Returns HTTP 500 on Stripe lookup failure (because of the AttributeError above) rather than the soft {payment_status:'error'} the SDK fallback used to return. Frontend pollCheckoutStatus does handle non-2xx but loses the structured error context."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Stripe checkout → plan upgrade polling",
+        "issue": "Dashboard polls /api/payments/status 8x at 1500ms intervals, but the backend retrieve fails on most polls due to proxy load-balancing. Even if backend gets fixed with retries (~10 attempts/poll), the 12s polling window may be too short. Recommend (a) extending polls to 20-30 with longer total window, or (b) adding 'Retry verification' button when polling exhausts.",
+        "affected_selectors": ["[data-testid=\"dashboard-plan-badge\"]", "[data-testid=\"dashboard-upgrade-banner\"]", "[data-testid=\"dashboard-checkout-verifying\"]"]
+      },
+      {
+        "flow": "Stripe Checkout email field",
+        "issue": "On the Stripe-hosted Checkout page, the Email field is NOT pre-filled with the logged-in user's email, blocking submission with a 'REQUIRED' badge until manually filled. Iteration 1 noted it WAS pre-filled — Stripe's behavior changed or customer_email is no longer passed. Verify backend create_checkout_session passes customer_email so the user doesn't have to type it.",
+        "affected_selectors": ["input#email"]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "FIX #1 (CRITICAL, secondary bug): In /app/backend/server.py _apply_plan_if_paid lines 691-695, replace session.get('X', default) with session['X'] if 'X' in session else default (or use try/except KeyError, or session.payment_status). StripeObject doesn't have .get(); current code throws AttributeError even when retrieve succeeds.",
+    "FIX #2 (CRITICAL, infra workaround): The Emergent Stripe proxy load-balances across multiple test accounts → retrieve-by-id is flaky (~20% success rate per attempt). Wrap stripe.checkout.Session.retrieve(session_id) in a retry loop (e.g., 15 attempts with 200-500ms sleep, treating 'resource_missing'/InvalidRequestError as retryable; bail on any other error). Verified working: in 5 retries we got 1 successful retrieve returning payment_status='paid'. With 15 retries probability of success is ~96%.",
+    "FIX #3 (UX): Pass customer_email to checkout session creation so Stripe pre-fills the Email field. Currently the user has to retype their email or the Pay button is blocked.",
+    "FIX #4 (UX): Increase polling window in Dashboard.js (currently 8 tries x 1500ms = 12s). Recommend 20 tries x 2000ms = 40s, and surface a 'Verification taking longer than usual — refresh in a minute' message instead of failing silently.",
+    "Once #1, #2 done: re-run E2E flow. Test user is STILL on free plan; one more test payment will reproduce. Stripe has already received TWO real test-mode charges for CHF 19 (sessions cs_test_a1FiJ... from iteration 1 and cs_test_a17sqmm... from this iteration) that were never reflected in Supabase — both will need manual reconciliation if Stripe sandbox cleanup matters."
+  ],
+  "critical_code_review_comments": [
+    "server.py _apply_plan_if_paid (lines 681-712): the StripeObject access pattern is inconsistent with stripe-python 15.x. Either use the official subscript pattern (session['payment_status']) or stop bypassing emergentintegrations and instead monkey-patch CheckoutStatusResponse to coerce metadata=dict(...).",
+    "server.py uses global mutable state stripe.api_key and stripe.api_base; if any other code path also configures stripe globally there could be race conditions. Prefer the StripeClient(api_key=..., base_addresses={'api': '...'}) pattern in stripe-python 15.x.",
+    "Stripe webhook handler (line 718) is the more reliable path than client-side polling for a load-balanced proxy. If the Emergent proxy supports webhooks, configuring STRIPE_WEBHOOK_SECRET + a webhook endpoint at /api/webhook/stripe would avoid the entire polling-retrieve-flaky problem.",
+    "Dashboard.js polling silently swallows the {payment_status:'error'} path with toast 'checkout_pending' — this hides a critical state where money was charged but plan didn't update. Add Sentry or backend logging on this error path."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "0% (status endpoint still effectively broken)", "frontend": "85% (UI flow complete; backend-driven badge update fails)"},
+  "test_credentials": "test-stripe-akily@akilyecho.test / AkilyStripeTest2026! — still on FREE plan in Supabase. Two paid Stripe test sessions exist but neither has triggered _supabase_set_plan.",
+  "seed_data_creation": "None additional. One new Stripe test session created+paid: cs_test_a17sqmm1XgFMYEJkcBrGVqkri3LRnO0lla2Uo7mP8ThHZm8K47yiycgdMP (CHF 19.00, payment_status=paid in Stripe).",
+  "retest_needed": true,
+  "main_agent_can_self_test": false,
+  "context_for_next_testing_agent": "After main agent applies BOTH fixes (subscript access + retry loop), re-run the same Playwright flow. User still on free. Stripe form selectors confirmed: input#cardNumber, input#cardExpiry, input#cardCvc, input#billingName, select#billingCountry='CH', AND input#email must be filled (it's NOT pre-filled — known regression). Submit via [data-testid='hosted-payment-submit-button']. Dashboard badge selector [data-testid='dashboard-plan-badge']; should change from 'Free' to text containing 'Pro' within 30s of redirect. Direct backend verify: curl https://auralia-preview.preview.emergentagent.com/api/payments/status/{session_id} — should eventually return payment_status='paid' (may need multiple curls due to proxy flakiness even after retry fix).",
+  "rca_of_the_issue": "Step 1 (reproduction): login, click upgrade-cta → Stripe Checkout (CHF 19) → fill card 4242, expiry 12/30, cvc 123, name 'Test User', country CH, AND email (NOT pre-filled this time) → Pay. Stripe redirects back to /dashboard?checkout=success&session_id=cs_test_a17sqmm... Step 2: Dashboard.js calls GET /api/payments/status/cs_test_a17sqmm... — backend returns HTTP 500 with no body or {payment_status:'error'} depending on path. Step 3: backend logs show TWO distinct failures: (A) stripe SDK 15.1.0 GET https://integrations.emergentagent.com/stripe/v1/checkout/sessions/{id} returns 404 'No such checkout.session' on MOST attempts because the Emergent proxy load-balances across multiple test Stripe accounts (verified: same session ID returns 200 PAID on 1/5 retries, 404 on the other 4); (B) when retrieve SOMETIMES succeeds, line 691 does session.get('payment_status','unpaid') which raises 'AttributeError: get' because stripe.StripeObject does NOT implement .get() (it intercepts attribute access via __getattr__ and raises AttributeError on missing keys). Mitigation: (1) Replace .get() with subscript access session['payment_status'] (or session.payment_status with hasattr guard). (2) Wrap stripe.checkout.Session.retrieve in a retry loop catching stripe.error.InvalidRequestError with code 'resource_missing' (e.g., 15 attempts spaced 250ms). Long term: configure a Stripe webhook to /api/webhook/stripe so plan upgrade happens on Stripe's notification rather than fragile client-polled retrieve."
+}
