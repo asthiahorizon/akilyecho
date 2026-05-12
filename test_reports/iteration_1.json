@@ -1,0 +1,49 @@
+{
+  "summary": "Frontend E2E Stripe checkout flow tested end-to-end. Login, dashboard upgrade banner+CTA, Stripe redirect, card form fill, Stripe payment submission, and redirect back to /dashboard?checkout=success ALL WORK. However, the plan badge does NOT update from 'Free' to 'Pro' after successful payment — confirmed CRITICAL bug in /api/payments/status/{session_id} caused by an emergentintegrations SDK validation error on Stripe's StripeObject metadata.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "GET /api/payments/status/{session_id}",
+        "issue": "Returns {\"payment_status\":\"error\",\"error\":\"... 1 validation error for CheckoutStatusResponse metadata Input should be a valid dictionary [type=dict_type, input_value=<StripeObject ...>]\"} for ALL successful Stripe sessions. emergentintegrations.payments.stripe.checkout.StripeCheckout.get_checkout_status() passes session.metadata (a stripe.StripeObject) directly into a Pydantic model expecting Dict[str,str]. As a result _apply_plan_if_paid() never reaches the 'paid' branch, _supabase_set_plan() is never called, plan_applied stays False, and the user's plan stays 'free' even after a successful payment.",
+        "priority": "CRITICAL"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "GET /api/payments/status/{session_id}",
+        "issue": "After ~24h Stripe deletes the test session and the same endpoint then returns CheckoutError 'No such checkout.session'. The endpoint already handles this gracefully (returns payment_status=error) but the frontend keeps polling on every dashboard load while the URL still has ?checkout=success&session_id=... if the redirect URL is bookmarked/refreshed. Consider stripping the query params even when polling fails permanently."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Stripe checkout success → plan upgrade",
+        "issue": "Dashboard.js correctly calls pollCheckoutStatus, gets {ok:false} because backend returns payment_status='error', shows toast 'checkout_pending' and removes verifying banner. Badge stays 'Free' and upgrade banner remains visible. Root cause is backend (see backend issue), but consider showing a clearer error toast referencing support since the user has actually paid.",
+        "affected_selectors": ["[data-testid=\"dashboard-plan-badge\"]", "[data-testid=\"dashboard-upgrade-banner\"]", "[data-testid=\"dashboard-checkout-verifying\"]"]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "FIX (CRITICAL): Work around emergentintegrations SDK Pydantic validation bug. In /app/backend/server.py _apply_plan_if_paid(), do NOT rely on StripeCheckout.get_checkout_status (which passes session.metadata=<StripeObject> into Pydantic). Either (a) call stripe.checkout.Session.retrieve(session_id) directly and read payment_status / status / metadata via dict(session.metadata or {}), or (b) monkey-patch the SDK to coerce metadata=dict(session.metadata or {}).",
+    "After fix: re-run the full flow with the same test user (currently still 'free' in Supabase) to verify the badge updates to 'Pro' and the upgrade banner disappears within the 12-second polling window.",
+    "Verify the Sparkles AI button (data-testid='editor-point-ai-toggle') in the editor's point panel is enabled once the user becomes Pro (couldn't be tested because upgrade never completed).",
+    "Optional UX: when polling returns error 3x in a row, show a 'Payment received, contact support if Pro features not visible in 5 minutes' toast instead of silently leaving the banner."
+  ],
+  "critical_code_review_comments": [
+    "server.py _apply_plan_if_paid relies on a third-party SDK that has a Pydantic typing bug for Stripe metadata. Until SDK is fixed, the entire Stripe checkout flow is broken in production — payments go through on Stripe but plans never get upgraded. This is the single most important issue.",
+    "server.py /api/webhook/stripe (not tested live) uses the same StripeCheckout.handle_webhook path — if it has a similar pydantic validation issue it would also fail. Webhook is a critical backup path; verify it after fixing the status endpoint.",
+    "Dashboard.js polling failure UX is silent (toast.error then removes query params). Consider richer feedback when payment_status='error' (server-side issue) vs 'pending' (still processing)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "0% (payment status endpoint broken)", "frontend": "85% (entire UI flow works; only the backend-driven badge update fails)"},
+  "test_credentials": "test-stripe-akily@akilyecho.test / AkilyStripeTest2026! (still on free plan after this test — Stripe charged a $19 CHF test payment that was never reflected in Supabase)",
+  "seed_data_creation": "None. One real Stripe test-mode checkout session was completed (session id cs_test_a1FiJsRTsMyot9oltd57jUCgR01g0yYIormkev...). Stripe sandbox shows it as paid but Supabase profile.plan still 'free'.",
+  "retest_needed": true,
+  "main_agent_can_self_test": false,
+  "context_for_next_testing_agent": "After main agent patches _apply_plan_if_paid to bypass the buggy SDK conversion, re-run the same Playwright flow. The user is still 'free' so a fresh upgrade can be tested. Stripe selectors confirmed working: input#cardNumber, input#cardExpiry (format 'MM / YY' e.g. '12 / 30'), input#cardCvc, input#billingName, select#billingCountry (use 'CH' — no postal code needed for Switzerland), and submit via [data-testid='hosted-payment-submit-button']. Email field #email is pre-filled with the logged-in user's email so no need to fill. Polling logic in Dashboard.js works: 8 tries x 1500ms.",
+  "rca_of_the_issue": "STEP 1 (reproduction): POST /api/payments/checkout with valid Supabase JWT returns 200 + Stripe URL — OK. STEP 2: Stripe Checkout completes with 4242 card — OK, redirects to /dashboard?checkout=success&session_id=cs_test_XXX. STEP 3: frontend pollCheckoutStatus → GET /api/payments/status/{id} → returns {payment_status:'error', error:'1 validation error for CheckoutStatusResponse / metadata / Input should be a valid dictionary [type=dict_type, input_value=<StripeObject ...>]'}. ROOT CAUSE: In /root/.venv/lib/python3.11/site-packages/emergentintegrations/payments/stripe/checkout.py line ~193, get_checkout_status does: `return CheckoutStatusResponse(... metadata=session.metadata)`. Stripe SDK returns metadata as a stripe.StripeObject, but Pydantic model declares metadata: Dict[str, str]. Pydantic v2 strict dict validation rejects StripeObject. MITIGATION: in server.py, replace the emergentintegrations status check with a direct stripe.checkout.Session.retrieve(session_id) call and use dict(session.metadata or {}). This will make _apply_plan_if_paid reach the 'paid' branch and call _supabase_set_plan correctly."
+}
