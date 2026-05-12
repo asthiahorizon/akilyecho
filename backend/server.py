@@ -681,19 +681,20 @@ def _stripe_configure():
     if "sk_test_emergent" in (STRIPE_API_KEY or ""):
         stripe.api_base = "https://integrations.emergentagent.com/stripe"
 
-def _stripe_retrieve_with_retry(session_id: str, max_attempts: int = 20, sleep_s: float = 0.3):
+async def _stripe_retrieve_with_retry(session_id: str, max_attempts: int = 20, sleep_s: float = 0.3):
     """The Emergent Stripe proxy is load-balanced across multiple test accounts,
-    so a single retrieve-by-id call has ~20% success rate. Retry on 'resource_missing'."""
+    so a single retrieve-by-id call has ~20% success rate. Retry on 'resource_missing'.
+    Uses asyncio.to_thread so we don't block the event loop."""
+    import asyncio as _aio
     last_err = None
     for i in range(max_attempts):
         try:
-            return stripe.checkout.Session.retrieve(session_id)
+            return await _aio.to_thread(stripe.checkout.Session.retrieve, session_id)
         except stripe.error.InvalidRequestError as e:
             last_err = e
             code = getattr(e, "code", "") or ""
             if code == "resource_missing":
-                import time as _t
-                _t.sleep(sleep_s)
+                await _aio.sleep(sleep_s)
                 continue
             raise
         except Exception as e:
@@ -711,7 +712,7 @@ async def _apply_plan_if_paid(session_id: str) -> Dict[str, Any]:
 
     _stripe_configure()
     try:
-        session = _stripe_retrieve_with_retry(session_id)
+        session = await _stripe_retrieve_with_retry(session_id)
     except Exception as e:
         logger.exception("Stripe status check failed")
         return {"payment_status": "error", "error": str(e)[:200]}
