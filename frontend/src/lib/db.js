@@ -215,7 +215,7 @@ export async function createCheckoutSession() {
   return await resp.json();
 }
 
-export async function pollCheckoutStatus(sessionId, { maxAttempts = 8, intervalMs = 1500 } = {}) {
+export async function pollCheckoutStatus(sessionId, { maxAttempts = 20, intervalMs = 2000 } = {}) {
   const API = process.env.REACT_APP_BACKEND_URL;
   for (let i = 0; i < maxAttempts; i++) {
     try {

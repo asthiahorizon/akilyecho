@@ -627,33 +627,41 @@ async def create_checkout(payload: CheckoutIn, request: Request, authorization: 
     success_url = f"{origin}/dashboard?checkout=success&session_id={{CHECKOUT_SESSION_ID}}"
     cancel_url = f"{origin}/dashboard?checkout=cancel"
 
-    host_url = str(request.base_url)
-    webhook_url = f"{host_url}api/webhook/stripe"
-    checkout = StripeCheckout(api_key=STRIPE_API_KEY, webhook_url=webhook_url)
-
-    req = CheckoutSessionRequest(
-        amount=float(pkg["amount"]),
-        currency=pkg["currency"],
-        success_url=success_url,
-        cancel_url=cancel_url,
-        metadata={
-            "user_id": user_id,
-            "user_email": user_email,
-            "package_id": payload.package_id,
-            "plan": pkg["plan"],
-            "days": str(pkg["days"]),
-            "source": "akily_echo_web",
-        },
-    )
+    _stripe_configure()
     try:
-        session = await checkout.create_checkout_session(req)
+        session = stripe.checkout.Session.create(
+            mode="payment",
+            payment_method_types=["card"],
+            line_items=[{
+                "price_data": {
+                    "currency": pkg["currency"],
+                    "product_data": {"name": pkg["label"]},
+                    "unit_amount": int(float(pkg["amount"]) * 100),
+                },
+                "quantity": 1,
+            }],
+            success_url=success_url,
+            cancel_url=cancel_url,
+            customer_email=user_email or None,
+            metadata={
+                "user_id": user_id,
+                "user_email": user_email,
+                "package_id": payload.package_id,
+                "plan": pkg["plan"],
+                "days": str(pkg["days"]),
+                "source": "akily_echo_web",
+            },
+        )
     except Exception as e:
         logger.exception("Stripe checkout creation failed")
         raise HTTPException(status_code=502, detail=f"Stripe error: {str(e)[:200]}")
 
+    session_id = session["id"] if hasattr(session, "__getitem__") and "id" in session else getattr(session, "id", None)
+    session_url = getattr(session, "url", None) or session["url"]
+
     await db.payment_transactions.insert_one({
         "id": str(uuid.uuid4()),
-        "session_id": session.session_id,
+        "session_id": session_id,
         "user_id": user_id,
         "user_email": user_email,
         "package_id": payload.package_id,
@@ -665,34 +673,64 @@ async def create_checkout(payload: CheckoutIn, request: Request, authorization: 
         "created_at": now_iso(),
     })
 
-    return {"url": session.url, "session_id": session.session_id}
+    return {"url": session_url, "session_id": session_id}
+
+def _stripe_configure():
+    """Configure stripe SDK with the right api_key and base URL."""
+    stripe.api_key = STRIPE_API_KEY
+    if "sk_test_emergent" in (STRIPE_API_KEY or ""):
+        stripe.api_base = "https://integrations.emergentagent.com/stripe"
+
+def _stripe_retrieve_with_retry(session_id: str, max_attempts: int = 20, sleep_s: float = 0.3):
+    """The Emergent Stripe proxy is load-balanced across multiple test accounts,
+    so a single retrieve-by-id call has ~20% success rate. Retry on 'resource_missing'."""
+    last_err = None
+    for i in range(max_attempts):
+        try:
+            return stripe.checkout.Session.retrieve(session_id)
+        except stripe.error.InvalidRequestError as e:
+            last_err = e
+            code = getattr(e, "code", "") or ""
+            if code == "resource_missing":
+                import time as _t
+                _t.sleep(sleep_s)
+                continue
+            raise
+        except Exception as e:
+            last_err = e
+            raise
+    raise last_err or RuntimeError("Stripe retrieve failed after retries")
 
 async def _apply_plan_if_paid(session_id: str) -> Dict[str, Any]:
-    """Idempotent: marks transaction paid and upgrades the user plan exactly once.
-    Uses the stripe SDK directly to bypass an emergentintegrations Pydantic validation bug
-    where Stripe's StripeObject metadata is rejected by the SDK's response model.
-    """
+    """Idempotent: marks transaction paid and upgrades the user plan exactly once."""
     record = await db.payment_transactions.find_one({"session_id": session_id})
     if not record:
         return {"payment_status": "unknown", "status": "unknown"}
     if record.get("plan_applied"):
         return {"payment_status": record.get("payment_status"), "status": record.get("status"), "already_applied": True}
 
-    stripe.api_key = STRIPE_API_KEY
-    # Match emergentintegrations proxy when using the test placeholder key
-    if "sk_test_emergent" in (STRIPE_API_KEY or ""):
-        stripe.api_base = "https://integrations.emergentagent.com/stripe"
+    _stripe_configure()
     try:
-        session = stripe.checkout.Session.retrieve(session_id)
+        session = _stripe_retrieve_with_retry(session_id)
     except Exception as e:
         logger.exception("Stripe status check failed")
         return {"payment_status": "error", "error": str(e)[:200]}
 
-    payment_status = session.get("payment_status", "unpaid")
-    status = session.get("status", "open")
-    metadata = dict(session.get("metadata") or {})
-    amount_total = (session.get("amount_total") or 0) / 100.0 if session.get("amount_total") else None
-    currency = session.get("currency")
+    # StripeObject supports attribute access on present fields. Use getattr with defaults.
+    payment_status = getattr(session, "payment_status", "unpaid") or "unpaid"
+    status = getattr(session, "status", "open") or "open"
+    metadata_raw = getattr(session, "metadata", None)
+    if metadata_raw is None:
+        metadata = {}
+    elif hasattr(metadata_raw, "to_dict_recursive"):
+        metadata = {str(k): str(v) for k, v in metadata_raw.to_dict_recursive().items()}
+    elif hasattr(metadata_raw, "items"):
+        metadata = {str(k): str(v) for k, v in metadata_raw.items()}
+    else:
+        metadata = {}
+    amount_total_cents = getattr(session, "amount_total", None)
+    amount_total = (amount_total_cents / 100.0) if amount_total_cents is not None else None
+    currency = getattr(session, "currency", None)
 
     await db.payment_transactions.update_one(
         {"session_id": session_id},

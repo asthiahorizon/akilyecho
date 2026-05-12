@@ -1,0 +1,28 @@
+{
+  "summary": "FINAL E2E Stripe Free→Pro upgrade flow PASSED end-to-end. All three previous fixes verified working: (1) raw stripe SDK with getattr+to_dict_recursive for metadata access (no more Pydantic validation error), (2) _stripe_retrieve_with_retry loop (20×0.3s) catches resource_missing and survives Emergent proxy load-balancing, (3) create_checkout passes customer_email so Stripe Checkout pre-fills email as static (non-editable) display. Frontend polling 20×2000ms had plenty of margin — badge transitioned 'Free'→'Pro' within 8 seconds of redirect. Supabase profile confirmed plan='premium'. Backend /api/payments/status returns {payment_status:'paid', status:'complete', already_applied:true}. State persists across logout/login.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Stripe webhook handler at /api/webhook/stripe is implemented but signature verification is conditional on STRIPE_WEBHOOK_SECRET env var. For production, configure Stripe to push events to this URL so plan upgrade no longer depends on client-side polling. Webhook gives stronger guarantees (Stripe retries with exponential backoff for 3 days) than polling, which still has a small failure window if user closes the tab during the 0-40s polling phase.",
+    "_stripe_retrieve_with_retry uses synchronous time.sleep(0.3) inside an async request handler. With max_attempts=20 this blocks the event loop up to 6 seconds per status check. Recommend using asyncio.sleep via asyncio.to_thread, or refactor the retrieve call to use stripe.checkout.Session.retrieve with HTTP-level retries via stripe.max_network_retries. Not a functional issue under current low traffic but will impact throughput.",
+    "server.py at 833 lines is approaching the 700-line guideline. Consider splitting payments/webhook handlers into a separate module (e.g., /app/backend/payments.py).",
+    "Two previously-orphaned Stripe paid sessions (cs_test_a1FiJ... from iter1, cs_test_a17sqmm... from iter2) were never reconciled — they exist as paid charges in Stripe but the Supabase profile is now correctly 'premium' from THIS iteration's session (cs_test_a1Cw7Y7...). No action needed since user is on correct plan, but noting for accounting."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "test-stripe-akily@akilyecho.test / AkilyStripeTest2026! — now upgraded to plan='premium' in Supabase. Will need a Supabase reset (plan→free, delete payment_transactions in Mongo) before any future retest.",
+  "seed_data_creation": "One new Stripe test session created+paid+reconciled: cs_test_a1Cw7Y718lxuLL15jaWbx5bW2tMKHtV3Gab8gRAcogGoNZ9XBawQaoRWIK (CHF 19.00, payment_status=paid, plan_applied=true). User profile is now plan='premium' in Supabase.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "If retesting needed, first reset the user: (a) UPDATE supabase profiles SET plan='free' WHERE email='test-stripe-akily@akilyecho.test'; (b) db.payment_transactions.delete_many({user_id:'835804f0-0aa2-4d40-87e1-f06b558e4c68'}). Stripe form: email is now NON-editable (rendered as static text on Stripe page, NOT input#email). Selectors confirmed: input#cardNumber, input#cardExpiry ('12 / 30'), input#cardCvc, input#billingName, select#billingCountry='CH', submit via [data-testid='hosted-payment-submit-button']. Avoid wait_for_load_state('networkidle') on the Stripe page — it never reaches idle due to Stripe's background polling; instead wait for selector 'input#cardNumber' to be ready.",
+  "rca_of_the_issue": "All previously documented issues are RESOLVED. Verification flow: (1) Login → /dashboard with badge='Free', banner present. (2) Click [data-testid='dashboard-upgrade-cta'] → redirect to https://checkout.stripe.com/c/pay/cs_test_... (3) Email pre-filled as static text 'test-stripe-akily@akilyecho.test' (Stripe replaces input element with read-only display when customer_email is passed to session creation). (4) Fill 4242 4242 4242 4242 / 12 30 / 123 / Test User / CH → click Pay. (5) Redirect to /dashboard?checkout=success&session_id=cs_test_a1Cw7Y7... — verifying banner appears for ~6s. (6) At t=8s polling result returns payment_status='paid', badge changes to 'Pro', banner disappears, toast 'Welcome to the Pro plan!' shown. (7) Plan section now reads 'Pro', experience limit 0/5, point limit 0/∞. (8) GET /api/payments/status/{session_id} confirms {payment_status:'paid', status:'complete', already_applied:true}. (9) Supabase profile shows plan='premium'. (10) State persists across logout/login. Full Free→Pro pipeline is working correctly."
+}
