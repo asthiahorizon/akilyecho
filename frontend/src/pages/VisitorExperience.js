@@ -175,17 +175,17 @@ export default function VisitorExperience() {
   };
 
   if (error) return (
-    <div className="min-h-screen flex items-center justify-center bg-[#17172A] text-white p-6 text-center">
+    <div className="min-h-screen flex items-center justify-center bg-[#1E1E36] text-white p-6 text-center">
       <div>
         <div className="text-3xl font-medium tracking-tight">{t("v_not_found")}</div>
-        <p className="mt-3 text-[#C6C6D8] text-sm">{t("v_not_found_sub")}</p>
+        <p className="mt-3 text-[#D2D2E0] text-sm">{t("v_not_found_sub")}</p>
       </div>
     </div>
   );
-  if (!project) return <div className="min-h-screen flex items-center justify-center bg-[#17172A] text-[#9494AC]" data-testid="visitor-loading">{t("loading")}</div>;
+  if (!project) return <div className="min-h-screen flex items-center justify-center bg-[#1E1E36] text-[#A0A0B8]" data-testid="visitor-loading">{t("loading")}</div>;
 
   return (
-    <div className="min-h-screen bg-[#17172A] text-[#F8F8FC]">
+    <div className="min-h-screen bg-[#1E1E36] text-[#FAFAFD]">
       {project.ambiance_audio && <audio ref={ambianceRef} src={publicUrl(project.ambiance_audio)} preload="auto" />}
 
       <AnimatePresence mode="wait">
@@ -250,10 +250,10 @@ export default function VisitorExperience() {
                 <span className="au-pulse-ring" />
               </div>
               <h2 className="text-3xl md:text-4xl font-medium tracking-tight">{t("v_gps_title")}</h2>
-              <p className="text-[#C6C6D8] mt-3 max-w-sm leading-relaxed text-sm mx-auto">{t("v_gps_sub")}</p>
+              <p className="text-[#D2D2E0] mt-3 max-w-sm leading-relaxed text-sm mx-auto">{t("v_gps_sub")}</p>
               <button onClick={allowGps} className="au-button-primary mt-8" data-testid="visitor-gps-allow">{t("v_gps_allow")}</button>
               <div>
-                <button onClick={()=>setStep("live")} className="text-[#9494AC] mt-4 text-xs hover:text-white" data-testid="visitor-gps-skip">{t("v_gps_skip")}</button>
+                <button onClick={()=>setStep("live")} className="text-[#A0A0B8] mt-4 text-xs hover:text-white" data-testid="visitor-gps-skip">{t("v_gps_skip")}</button>
               </div>
             </div>
           </motion.section>
@@ -262,7 +262,7 @@ export default function VisitorExperience() {
         {step === "live" && (
           <motion.section key="live" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="relative h-screen w-screen overflow-hidden" data-testid="visitor-live">
             {!mapsLoaded ? (
-              <div className="h-full w-full flex items-center justify-center bg-[#ECECE5] text-[#9494AC] text-sm">{t("loading")}</div>
+              <div className="h-full w-full flex items-center justify-center bg-[#ECECE5] text-[#A0A0B8] text-sm">{t("loading")}</div>
             ) : (
               <GoogleMap mapContainerStyle={containerStyle} options={MAP_OPTIONS} onLoad={onMapLoad}>
                 {project.points?.map((p, i) => (
@@ -315,7 +315,7 @@ export default function VisitorExperience() {
                   >
                     <div style={{ padding: 0, minWidth: 220, maxWidth: 260, fontFamily: "'Geist', sans-serif", borderRadius: 10, overflow: "hidden" }}>
                       {tappedPoint.image_url && (
-                        <div style={{ width: "100%", height: 120, marginBottom: 8, background: "#F8F8FC", overflow: "hidden", borderRadius: 8 }}>
+                        <div style={{ width: "100%", height: 120, marginBottom: 8, background: "#FAFAFD", overflow: "hidden", borderRadius: 8 }}>
                           <img
                             src={publicUrl(tappedPoint.image_url)}
                             alt=""
@@ -325,11 +325,11 @@ export default function VisitorExperience() {
                         </div>
                       )}
                       <div style={{ padding: tappedPoint.image_url ? "0 4px 4px" : 4 }}>
-                        <div style={{ fontWeight: 600, fontSize: 14, color: "#17172A" }}>
+                        <div style={{ fontWeight: 600, fontSize: 14, color: "#1E1E36" }}>
                           {tappedPoint.translations?.find(tt => tt.language === language)?.title || `${t("editor_point")} ${(project.points || []).findIndex(p => p.id === tappedPoint.id) + 1}`}
                         </div>
                         {(tappedPoint.translations?.find(tt => tt.language === language)?.description) && (
-                          <div style={{ fontSize: 12, color: "#7777A0", marginTop: 4, lineHeight: 1.4 }}>
+                          <div style={{ fontSize: 12, color: "#8E8EA8", marginTop: 4, lineHeight: 1.4 }}>
                             {tappedPoint.translations.find(tt => tt.language === language).description}
                           </div>
                         )}
@@ -348,8 +348,8 @@ export default function VisitorExperience() {
             )}
 
             <div className="absolute top-0 left-0 right-0 p-3 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent text-white pointer-events-none">
-              <div className="pointer-events-auto au-glass border border-[#3A3A55] rounded-lg px-3 py-2">
-                <div className="text-[10px] text-[#C6C6D8] uppercase tracking-wider">{visited.size}/{project.points?.length || 0} {t("v_points")}</div>
+              <div className="pointer-events-auto au-glass border border-[#484868] rounded-lg px-3 py-2">
+                <div className="text-[10px] text-[#D2D2E0] uppercase tracking-wider">{visited.size}/{project.points?.length || 0} {t("v_points")}</div>
                 <div className="text-sm font-medium mt-0.5 truncate max-w-[200px]">{projectName}</div>
               </div>
               <div className="pointer-events-auto flex items-center gap-2">
@@ -358,7 +358,7 @@ export default function VisitorExperience() {
                     {project.languages.map(l => <option key={l} value={l}>{langMeta(l).flag} {langMeta(l).label}</option>)}
                   </select>
                 )}
-                <button onClick={()=>setMuted(m => !m)} className="w-9 h-9 rounded-lg bg-black/60 border border-[#3A3A55] backdrop-blur flex items-center justify-center" data-testid="visitor-mute">
+                <button onClick={()=>setMuted(m => !m)} className="w-9 h-9 rounded-lg bg-black/60 border border-[#484868] backdrop-blur flex items-center justify-center" data-testid="visitor-mute">
                   {muted ? <VolumeX size={14}/> : <Volume2 size={14}/>}
                 </button>
               </div>
@@ -385,8 +385,8 @@ export default function VisitorExperience() {
             </AnimatePresence>
 
             {!activePoint && !gpsError && (
-              <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="absolute bottom-5 left-3 right-3 mx-auto max-w-md au-glass border border-[#3A3A55] text-white p-3 rounded-xl text-center text-xs pointer-events-none" data-testid="visitor-instructions">
-                <div className="label-eyebrow text-[10px] text-[#C6C6D8]">{userPos ? t("v_position_ok") : t("v_position_wait")}</div>
+              <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="absolute bottom-5 left-3 right-3 mx-auto max-w-md au-glass border border-[#484868] text-white p-3 rounded-xl text-center text-xs pointer-events-none" data-testid="visitor-instructions">
+                <div className="label-eyebrow text-[10px] text-[#D2D2E0]">{userPos ? t("v_position_ok") : t("v_position_wait")}</div>
                 <div className="mt-0.5 text-[#E4E4E7]">{t("v_approach")}</div>
               </motion.div>
             )}
@@ -444,7 +444,7 @@ function PlayerSheet({ point, language, index, audioRef, onClose, onPlayingChang
       transition={{ type: "spring", damping: 28, stiffness: 220 }}
       drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={0.2}
       onDragEnd={(_, info) => { if (info.offset.y > 120) onClose(); }}
-      className="absolute bottom-0 left-0 right-0 rounded-t-2xl border-t border-[#3A3A55] shadow-[0_-12px_40px_rgba(0,0,0,0.6)] text-[#F8F8FC]"
+      className="absolute bottom-0 left-0 right-0 rounded-t-2xl border-t border-[#484868] shadow-[0_-12px_40px_rgba(0,0,0,0.6)] text-[#FAFAFD]"
       style={{ background: "rgba(10,10,11,0.92)", backdropFilter: "saturate(180%) blur(24px)" }}
       data-testid="visitor-player"
     >
@@ -452,7 +452,7 @@ function PlayerSheet({ point, language, index, audioRef, onClose, onPlayingChang
       <div className="w-10 h-1 bg-white/15 rounded-full mx-auto mt-3" />
       <div className="px-5 pt-4 pb-7">
         {point.image_url && (
-          <div className="w-full h-44 rounded-xl overflow-hidden mb-4 -mt-1 bg-[#2A2A48] shadow-[0_8px_24px_-8px_rgba(0,0,0,0.6)]">
+          <div className="w-full h-44 rounded-xl overflow-hidden mb-4 -mt-1 bg-[#353555] shadow-[0_8px_24px_-8px_rgba(0,0,0,0.6)]">
             <img src={publicUrl(point.image_url)} alt="" className="w-full h-full object-cover" data-testid="visitor-player-image" />
           </div>
         )}
@@ -460,16 +460,16 @@ function PlayerSheet({ point, language, index, audioRef, onClose, onPlayingChang
           <div>
             <div className="label-eyebrow flex items-center gap-2"><Check size={11} className="text-[#6366F1]"/> {t("editor_point")} {index} · {t("v_player_listen")}</div>
             <h3 className="text-2xl font-medium mt-2 tracking-tight">{tr.title || `${t("editor_point")} ${index}`}</h3>
-            {tr.description && <p className="text-[#C6C6D8] mt-2 leading-relaxed text-sm">{tr.description}</p>}
+            {tr.description && <p className="text-[#D2D2E0] mt-2 leading-relaxed text-sm">{tr.description}</p>}
           </div>
-          <button onClick={onClose} className="text-[#9494AC] hover:text-white text-xs" data-testid="visitor-player-close">{t("v_player_close")}</button>
+          <button onClick={onClose} className="text-[#A0A0B8] hover:text-white text-xs" data-testid="visitor-player-close">{t("v_player_close")}</button>
         </div>
 
         <div className="mt-5">
           <div className="h-1 bg-white/10 rounded-full overflow-hidden">
             <div className="h-full bg-[#6366F1] transition-all" style={{ width: duration ? `${(progress/duration)*100}%` : "0%" }} />
           </div>
-          <div className="flex items-center justify-between text-xs text-[#9494AC] mt-2 font-mono">
+          <div className="flex items-center justify-between text-xs text-[#A0A0B8] mt-2 font-mono">
             <span>{fmt(progress)}</span>
             <span>{fmt(duration)}</span>
           </div>
@@ -477,7 +477,7 @@ function PlayerSheet({ point, language, index, audioRef, onClose, onPlayingChang
 
         <div className="mt-3 flex items-center justify-center">
           {!tr.audio_url ? (
-            <div className="text-sm text-[#9494AC]">{t("v_no_audio")}</div>
+            <div className="text-sm text-[#A0A0B8]">{t("v_no_audio")}</div>
           ) : (
             <button onClick={toggle} className="w-14 h-14 rounded-full bg-[#6366F1] text-white flex items-center justify-center hover:bg-[#4F46E5] transition-colors shadow-[0_0_0_4px_rgba(99,102,241,0.25)]" data-testid="visitor-player-toggle">
               {playing ? <Pause size={20} fill="white"/> : <Play size={20} fill="white" className="ml-0.5"/>}

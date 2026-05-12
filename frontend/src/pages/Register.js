@@ -28,7 +28,7 @@ export default function Register() {
   };
 
   return (
-    <div className="min-h-screen relative overflow-hidden bg-[#17172A]">
+    <div className="min-h-screen relative overflow-hidden bg-[#1E1E36]">
       <div className="absolute inset-0 au-glow-red pointer-events-none" />
       <div className="absolute inset-0 au-grid-bg opacity-40 pointer-events-none" />
       <div className="absolute top-4 right-4 z-10"><LangSwitcher /></div>
@@ -36,11 +36,11 @@ export default function Register() {
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="w-full max-w-md">
           <Link to="/"><Logo size={20} /></Link>
           <div className="mt-12">
-            <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full border border-[#3A3A55] bg-[#20203A] text-[11px] text-[#C6C6D8]">
+            <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full border border-[#484868] bg-[#292946] text-[11px] text-[#D2D2E0]">
               <span className="au-dot" /> {t("auth_free_no_cc")}
             </div>
             <h1 className="mt-5 text-3xl md:text-4xl font-medium tracking-tight">{t("auth_create_studio")}</h1>
-            <p className="text-[#C6C6D8] mt-2 text-sm">{t("auth_register_sub")}</p>
+            <p className="text-[#D2D2E0] mt-2 text-sm">{t("auth_register_sub")}</p>
           </div>
 
           <form onSubmit={onSubmit} className="mt-8 space-y-4 au-card-elevated p-7">
@@ -61,7 +61,7 @@ export default function Register() {
             </button>
           </form>
 
-          <p className="text-sm text-[#C6C6D8] mt-6 text-center">
+          <p className="text-sm text-[#D2D2E0] mt-6 text-center">
             {t("auth_already")}{" "}
             <Link to="/login" className="text-white underline underline-offset-4 decoration-[#6366F1]/50" data-testid="register-login-link">{t("auth_login2")}</Link>
           </p>

@@ -4,15 +4,15 @@
 
 :root {
   /* Akily Echo · Indigo/Violet SaaS Pro */
-  --au-bg: #17172A;
-  --au-surface: #20203A;
-  --au-surface-2: #2A2A48;
-  --au-surface-3: #353558;
-  --au-border: #3A3A55;
-  --au-border-strong: #4A4A6A;
-  --au-ink: #F8F8FC;
-  --au-ink-soft: #C6C6D8;
-  --au-ink-mute: #9494AC;
+  --au-bg: #1E1E36;
+  --au-surface: #292946;
+  --au-surface-2: #353555;
+  --au-surface-3: #424268;
+  --au-border: #484868;
+  --au-border-strong: #5A5A7E;
+  --au-ink: #FAFAFD;
+  --au-ink-soft: #D2D2E0;
+  --au-ink-mute: #A0A0B8;
   --au-indigo: #6366F1;
   --au-indigo-hover: #4F46E5;
   --au-indigo-deep: #4338CA;

@@ -284,7 +284,7 @@ export default function Dashboard() {
           {createOpen && (
             <Modal onClose={()=>setCreateOpen(false)} testId="create-modal">
               <div className="text-2xl font-medium tracking-tight">{t("create_title")}</div>
-              <p className="text-[#C6C6D8] mt-1 text-sm">{t("create_sub")}</p>
+              <p className="text-[#D2D2E0] mt-1 text-sm">{t("create_sub")}</p>
               <form onSubmit={onCreate} className="mt-6 space-y-4">
                 <div>
                   <label className="label-eyebrow">{t("create_name")}</label>
@@ -320,7 +320,7 @@ function ListRow({ project, onShare, onDelete, navigate, isLast }) {
       data-testid={`project-row-${project.id}`}
     >
       <div className="flex items-center gap-3 min-w-0">
-        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#2A2A48] to-[#232340] border border-white/[0.06] flex items-center justify-center text-[#A5B4FC] flex-shrink-0 overflow-hidden shadow-inner">
+        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#353555] to-[#232340] border border-white/[0.06] flex items-center justify-center text-[#A5B4FC] flex-shrink-0 overflow-hidden shadow-inner">
           {project.cover_image ? <img src={publicUrl(project.cover_image)} alt="" className="w-full h-full object-cover" /> : <Folder size={14}/>}
         </div>
         <div className="min-w-0">
@@ -352,7 +352,7 @@ function GridCard({ project, onShare, onDelete, index = 0 }) {
       data-testid={`project-card-${project.id}`}
     >
       <Link to={`/editor/${project.id}`} className="block">
-        <div className="h-40 bg-gradient-to-br from-[#20203A] to-[#2A2A48] relative overflow-hidden">
+        <div className="h-40 bg-gradient-to-br from-[#292946] to-[#353555] relative overflow-hidden">
           {project.cover_image ? (
             <img src={publicUrl(project.cover_image)} alt="" className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform duration-700" />
           ) : (

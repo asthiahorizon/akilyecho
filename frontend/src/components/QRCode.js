@@ -9,7 +9,7 @@ export function QRImage({ value, size = 220, downloadName = "akily-echo-qr" }) {
       value={value}
       size={size}
       bgColor="#FFFFFF"
-      fgColor="#17172A"
+      fgColor="#1E1E36"
       level="H"
       includeMargin={false}
       imageSettings={{

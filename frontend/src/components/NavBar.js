@@ -11,13 +11,13 @@ export default function NavBar({ minimal = false }) {
   const navigate = useNavigate();
 
   return (
-    <header className="sticky top-0 z-40 au-glass border-b border-[#3A3A55]">
+    <header className="sticky top-0 z-40 au-glass border-b border-[#484868]">
       <div className="max-w-7xl mx-auto px-5 md:px-8 h-14 flex items-center justify-between">
         <Link to="/" data-testid="nav-logo">
           <Logo />
         </Link>
         {!minimal && (
-          <nav className="hidden md:flex items-center gap-7 text-[13px] text-[#C6C6D8]">
+          <nav className="hidden md:flex items-center gap-7 text-[13px] text-[#D2D2E0]">
             <a href="/#features" className="hover:text-white transition-colors" data-testid="nav-features">{t("nav_product")}</a>
             <a href="/#usecases" className="hover:text-white transition-colors" data-testid="nav-usecases">{t("nav_usecases")}</a>
             <a href="/#pricing" className="hover:text-white transition-colors" data-testid="nav-pricing">{t("nav_pricing")}</a>
@@ -33,7 +33,7 @@ export default function NavBar({ minimal = false }) {
             </>
           ) : (
             <>
-              <Link to="/login" className="text-[13px] text-[#C6C6D8] hover:text-white transition-colors px-3" data-testid="nav-login">{t("nav_login")}</Link>
+              <Link to="/login" className="text-[13px] text-[#D2D2E0] hover:text-white transition-colors px-3" data-testid="nav-login">{t("nav_login")}</Link>
               <Link to="/register" className="au-button-primary" data-testid="nav-register">{t("nav_register")} →</Link>
             </>
           )}
@@ -53,13 +53,13 @@ export function LangSwitcher() {
         <Globe size={12} /> <span className="font-mono">{current.flag}</span> <ChevronDown size={11} />
       </button>
       {open && (
-        <div className="absolute right-0 top-full mt-2 bg-[#20203A] border border-[#3A3A55] rounded-lg p-1 shadow-2xl z-50 min-w-[140px]">
+        <div className="absolute right-0 top-full mt-2 bg-[#292946] border border-[#484868] rounded-lg p-1 shadow-2xl z-50 min-w-[140px]">
           {UI_LANGUAGES.map(l => (
             <button
               key={l.code}
               onMouseDown={(e)=>e.preventDefault()}
               onClick={()=>{ setLang(l.code); setOpen(false); }}
-              className={`w-full text-left px-3 py-1.5 rounded-md text-xs flex items-center gap-2 ${lang === l.code ? "bg-[#6366F1]/15 text-white" : "text-[#C6C6D8] hover:bg-[#2A2A48] hover:text-white"}`}
+              className={`w-full text-left px-3 py-1.5 rounded-md text-xs flex items-center gap-2 ${lang === l.code ? "bg-[#6366F1]/15 text-white" : "text-[#D2D2E0] hover:bg-[#353555] hover:text-white"}`}
               data-testid={`lang-switcher-${l.code}`}
             >
               <span className="font-mono opacity-70">{l.flag}</span> {l.label}

@@ -21,13 +21,13 @@ export default function ResetPassword() {
   };
 
   return (
-    <div className="min-h-screen relative bg-[#17172A] overflow-hidden">
+    <div className="min-h-screen relative bg-[#1E1E36] overflow-hidden">
       <div className="absolute inset-0 au-glow-red pointer-events-none" />
       <div className="relative min-h-screen flex items-center justify-center px-5 py-12">
         <div className="w-full max-w-md">
           <Link to="/"><Logo size={20} /></Link>
           <h1 className="text-3xl md:text-4xl font-medium tracking-tight mt-12">Nouveau mot de passe</h1>
-          <p className="text-[#C6C6D8] text-sm mt-2">Définissez votre nouveau mot de passe pour continuer.</p>
+          <p className="text-[#D2D2E0] text-sm mt-2">Définissez votre nouveau mot de passe pour continuer.</p>
           {!done ? (
             <form onSubmit={onSubmit} className="mt-8 space-y-4 au-card-elevated p-7">
               <div>
@@ -40,7 +40,7 @@ export default function ResetPassword() {
             </form>
           ) : (
             <div className="mt-8 au-card-elevated p-7">
-              <p className="text-sm text-[#E0E0EC]">Mot de passe mis à jour. <Link to="/dashboard" className="text-[#6366F1] underline">Aller au studio →</Link></p>
+              <p className="text-sm text-[#E8E8F2]">Mot de passe mis à jour. <Link to="/dashboard" className="text-[#6366F1] underline">Aller au studio →</Link></p>
             </div>
           )}
         </div>
