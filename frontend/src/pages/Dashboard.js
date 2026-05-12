@@ -1,20 +1,21 @@
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { Plus, MapPin, Languages, Trash2, Edit3, Share2, Crown, X, Search, LayoutGrid, List, Folder, Download, BarChart3 } from "lucide-react";
+import { Plus, MapPin, Languages, Trash2, Edit3, Share2, Crown, X, Search, LayoutGrid, List, Folder, Download, BarChart3, Sparkles } from "lucide-react";
 import NavBar from "../components/NavBar";
 import { useAuth } from "../context/AuthContext";
-import { listProjects, createProject, deleteProject, planFor } from "../lib/db";
+import { listProjects, createProject, deleteProject, planFor, createCheckoutSession, pollCheckoutStatus } from "../lib/db";
 import { publicUrl } from "../lib/supabase";
 import { useI18n } from "../lib/i18n";
 import { QRImage, DownloadQRButton, DownloadQRSVGButton } from "../components/QRCode";
 
 export default function Dashboard() {
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
   const { t } = useI18n();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
@@ -26,6 +27,8 @@ export default function Dashboard() {
   const [search, setSearch] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [upgradeLoading, setUpgradeLoading] = useState(false);
+  const [checkoutVerifying, setCheckoutVerifying] = useState(false);
 
   const load = async () => {
     if (!user?.id) return;
@@ -36,6 +39,47 @@ export default function Dashboard() {
   };
 
   useEffect(() => { if (user) load(); }, [user?.id]);
+
+  // Handle Stripe checkout return: /dashboard?checkout=success&session_id=...
+  useEffect(() => {
+    const checkout = searchParams.get("checkout");
+    const sessionId = searchParams.get("session_id");
+    if (checkout === "cancel") {
+      toast.info(t("checkout_cancelled"));
+      searchParams.delete("checkout");
+      setSearchParams(searchParams, { replace: true });
+      return;
+    }
+    if (checkout === "success" && sessionId) {
+      setCheckoutVerifying(true);
+      pollCheckoutStatus(sessionId)
+        .then(async ({ ok }) => {
+          if (ok) {
+            await refresh();
+            toast.success(t("checkout_success"));
+          } else {
+            toast.error(t("checkout_pending"));
+          }
+        })
+        .finally(() => {
+          setCheckoutVerifying(false);
+          searchParams.delete("checkout");
+          searchParams.delete("session_id");
+          setSearchParams(searchParams, { replace: true });
+        });
+    }
+  }, [searchParams]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onUpgrade = async () => {
+    setUpgradeLoading(true);
+    try {
+      const { url } = await createCheckoutSession();
+      window.location.href = url;
+    } catch (e) {
+      toast.error(e.message || t("error"));
+      setUpgradeLoading(false);
+    }
+  };
 
   const onCreate = async (e) => {
     e.preventDefault();
@@ -119,6 +163,51 @@ export default function Dashboard() {
             </button>
           </div>
         </motion.div>
+
+        {/* Stripe checkout verifying state */}
+        {checkoutVerifying && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mt-6 rounded-2xl bg-gradient-to-r from-[#6366F1]/15 to-[#8B5CF6]/15 backdrop-blur-xl border border-[#6366F1]/30 px-5 py-4 flex items-center gap-3"
+            data-testid="dashboard-checkout-verifying"
+          >
+            <div className="w-2 h-2 rounded-full bg-[#A5B4FC] animate-pulse" />
+            <div className="text-sm">{t("checkout_verifying")}</div>
+          </motion.div>
+        )}
+
+        {/* Upgrade banner — only for Free users */}
+        {!realIsPremium && !checkoutVerifying && user && (
+          <motion.div
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+            className="mt-6 relative rounded-2xl overflow-hidden bg-gradient-to-br from-[#6366F1]/15 via-[#7C3AED]/10 to-[#8B5CF6]/15 backdrop-blur-xl border border-[#6366F1]/30 p-5 md:p-6"
+            data-testid="dashboard-upgrade-banner"
+          >
+            <div className="absolute top-0 right-0 w-72 h-72 rounded-full bg-[#8B5CF6]/[0.18] blur-[100px] pointer-events-none" />
+            <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-start gap-4 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#6366F1] to-[#8B5CF6] flex items-center justify-center text-white flex-shrink-0 shadow-[0_8px_24px_-8px_rgba(99,102,241,0.6)]">
+                  <Sparkles size={18}/>
+                </div>
+                <div className="min-w-0">
+                  <div className="text-base md:text-lg font-medium tracking-tight">{t("upgrade_title")}</div>
+                  <div className="text-sm text-[var(--au-ink-soft)] mt-1">{t("upgrade_sub")}</div>
+                </div>
+              </div>
+              <button
+                onClick={onUpgrade}
+                disabled={upgradeLoading}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-br from-[#6366F1] to-[#8B5CF6] text-white font-medium text-sm shadow-[0_8px_24px_-8px_rgba(99,102,241,0.6)] hover:brightness-110 transition-all disabled:opacity-60 flex-shrink-0"
+                data-testid="dashboard-upgrade-cta"
+              >
+                <Crown size={14}/> {upgradeLoading ? t("loading") : t("upgrade_cta")}
+              </button>
+            </div>
+          </motion.div>
+        )}
 
         {/* Floating stat cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 mt-8">

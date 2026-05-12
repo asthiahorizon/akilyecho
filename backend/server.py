@@ -23,6 +23,7 @@ from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field, EmailStr
 
 from emergentintegrations.llm.openai import OpenAITextToSpeech
+from emergentintegrations.payments.stripe.checkout import StripeCheckout, CheckoutSessionRequest
 
 # ============== Config ==============
 MONGO_URL = os.environ["MONGO_URL"]
@@ -42,6 +43,13 @@ PLAN_LIMITS = {
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
 SUPABASE_SERVICE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
 SUPABASE_BUCKET = "auralia"
+
+STRIPE_API_KEY = os.environ.get("STRIPE_API_KEY", "")
+
+# Server-side authoritative price catalog (NEVER trust frontend)
+PRICING_PACKAGES = {
+    "pro_monthly": {"amount": 19.00, "currency": "chf", "label": "Akily Echo Pro · 30 jours", "plan": "premium", "days": 30},
+}
 
 client = AsyncIOMotorClient(MONGO_URL)
 db = client[DB_NAME]
@@ -577,6 +585,140 @@ async def tts_generate(payload: TTSIn, authorization: Optional[str] = Header(def
     _supabase_storage_upload(path, audio_bytes, "audio/mpeg")
 
     return {"path": path, "voice": voice, "model": model, "size": len(audio_bytes)}
+
+# ============== Akily Echo · Stripe Checkout (Pro 19 CHF / 30 days) ==============
+
+class CheckoutIn(BaseModel):
+    package_id: str = "pro_monthly"
+    origin_url: str
+
+def _supabase_set_plan(user_id: str, plan: str) -> None:
+    resp = requests.patch(
+        f"{SUPABASE_URL}/rest/v1/profiles",
+        headers={
+            "apikey": SUPABASE_SERVICE_KEY,
+            "Authorization": f"Bearer {SUPABASE_SERVICE_KEY}",
+            "Content-Type": "application/json",
+            "Prefer": "return=minimal",
+        },
+        params={"id": f"eq.{user_id}"},
+        json={"plan": plan},
+        timeout=15,
+    )
+    if resp.status_code >= 400:
+        logger.error(f"Supabase plan update failed: {resp.status_code} {resp.text[:200]}")
+
+@api_router.post("/payments/checkout")
+async def create_checkout(payload: CheckoutIn, request: Request, authorization: Optional[str] = Header(default=None)):
+    if not STRIPE_API_KEY:
+        raise HTTPException(status_code=500, detail="Stripe not configured")
+    user = _supabase_user_from_token(authorization)
+    user_id = user.get("id")
+    user_email = user.get("email", "")
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Invalid user")
+
+    pkg = PRICING_PACKAGES.get(payload.package_id)
+    if not pkg:
+        raise HTTPException(status_code=400, detail="Unknown package")
+
+    origin = payload.origin_url.rstrip("/")
+    success_url = f"{origin}/dashboard?checkout=success&session_id={{CHECKOUT_SESSION_ID}}"
+    cancel_url = f"{origin}/dashboard?checkout=cancel"
+
+    host_url = str(request.base_url)
+    webhook_url = f"{host_url}api/webhook/stripe"
+    checkout = StripeCheckout(api_key=STRIPE_API_KEY, webhook_url=webhook_url)
+
+    req = CheckoutSessionRequest(
+        amount=float(pkg["amount"]),
+        currency=pkg["currency"],
+        success_url=success_url,
+        cancel_url=cancel_url,
+        metadata={
+            "user_id": user_id,
+            "user_email": user_email,
+            "package_id": payload.package_id,
+            "plan": pkg["plan"],
+            "days": str(pkg["days"]),
+            "source": "akily_echo_web",
+        },
+    )
+    try:
+        session = await checkout.create_checkout_session(req)
+    except Exception as e:
+        logger.exception("Stripe checkout creation failed")
+        raise HTTPException(status_code=502, detail=f"Stripe error: {str(e)[:200]}")
+
+    await db.payment_transactions.insert_one({
+        "id": str(uuid.uuid4()),
+        "session_id": session.session_id,
+        "user_id": user_id,
+        "user_email": user_email,
+        "package_id": payload.package_id,
+        "amount": pkg["amount"],
+        "currency": pkg["currency"],
+        "payment_status": "pending",
+        "status": "open",
+        "plan_applied": False,
+        "created_at": now_iso(),
+    })
+
+    return {"url": session.url, "session_id": session.session_id}
+
+async def _apply_plan_if_paid(session_id: str) -> Dict[str, Any]:
+    """Idempotent: marks transaction paid and upgrades the user plan exactly once."""
+    record = await db.payment_transactions.find_one({"session_id": session_id})
+    if not record:
+        return {"payment_status": "unknown", "status": "unknown"}
+    if record.get("plan_applied"):
+        return {"payment_status": record.get("payment_status"), "status": record.get("status"), "already_applied": True}
+
+    checkout = StripeCheckout(api_key=STRIPE_API_KEY, webhook_url="")
+    try:
+        status = await checkout.get_checkout_status(session_id)
+    except Exception as e:
+        logger.exception("Stripe status check failed")
+        return {"payment_status": "error", "error": str(e)[:200]}
+
+    await db.payment_transactions.update_one(
+        {"session_id": session_id},
+        {"$set": {"payment_status": status.payment_status, "status": status.status, "updated_at": now_iso()}},
+    )
+
+    if status.payment_status == "paid":
+        meta = status.metadata or {}
+        user_id = meta.get("user_id") or record.get("user_id")
+        plan = meta.get("plan", "premium")
+        if user_id:
+            _supabase_set_plan(user_id, plan)
+            await db.payment_transactions.update_one(
+                {"session_id": session_id},
+                {"$set": {"plan_applied": True, "plan_applied_at": now_iso()}},
+            )
+
+    return {"payment_status": status.payment_status, "status": status.status, "amount": status.amount_total, "currency": status.currency}
+
+@api_router.get("/payments/status/{session_id}")
+async def payment_status(session_id: str):
+    return await _apply_plan_if_paid(session_id)
+
+@api_router.post("/webhook/stripe")
+async def stripe_webhook(request: Request):
+    if not STRIPE_API_KEY:
+        raise HTTPException(status_code=500, detail="Stripe not configured")
+    body = await request.body()
+    signature = request.headers.get("Stripe-Signature", "")
+    host_url = str(request.base_url)
+    checkout = StripeCheckout(api_key=STRIPE_API_KEY, webhook_url=f"{host_url}api/webhook/stripe")
+    try:
+        event = await checkout.handle_webhook(body, signature)
+    except Exception as e:
+        logger.exception("Stripe webhook handling failed")
+        raise HTTPException(status_code=400, detail=f"Webhook error: {str(e)[:200]}")
+    if event.session_id:
+        await _apply_plan_if_paid(event.session_id)
+    return {"received": True, "event_id": event.event_id}
 
 # ============== Health ==============
 @api_router.get("/")

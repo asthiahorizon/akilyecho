@@ -191,6 +191,44 @@ export async function getProjectAnalytics(userId) {
   return { projects: list, totals };
 }
 
+// ── Stripe checkout (Pro upgrade, backend-secured) ──
+export async function createCheckoutSession() {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.access_token) throw new Error("Not authenticated");
+  const API = process.env.REACT_APP_BACKEND_URL;
+  const resp = await fetch(`${API}/api/payments/checkout`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${session.access_token}`,
+    },
+    body: JSON.stringify({
+      package_id: "pro_monthly",
+      origin_url: window.location.origin,
+    }),
+  });
+  if (!resp.ok) {
+    let msg = "Checkout creation failed";
+    try { const j = await resp.json(); msg = j.detail || msg; } catch (_) {}
+    throw new Error(msg);
+  }
+  return await resp.json();
+}
+
+export async function pollCheckoutStatus(sessionId, { maxAttempts = 8, intervalMs = 1500 } = {}) {
+  const API = process.env.REACT_APP_BACKEND_URL;
+  for (let i = 0; i < maxAttempts; i++) {
+    try {
+      const resp = await fetch(`${API}/api/payments/status/${sessionId}`);
+      const data = await resp.json();
+      if (data.payment_status === "paid") return { ok: true, data };
+      if (data.status === "expired") return { ok: false, data };
+    } catch (_) { /* keep polling */ }
+    await new Promise(r => setTimeout(r, intervalMs));
+  }
+  return { ok: false, timeout: true };
+}
+
 // ── AI Text-to-Speech (Pro plan, backend-secured) ──
 export async function generateTTS({ text, voice, language }) {
   const { data: { session } } = await supabase.auth.getSession();

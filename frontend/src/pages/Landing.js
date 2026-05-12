@@ -1,13 +1,31 @@
 import React from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
+import { toast } from "sonner";
 import { MapPin, Headphones, Languages, QrCode, Sparkles, ArrowRight, Compass, Trees, Footprints, Volume2, Zap, Activity, Check } from "lucide-react";
 import NavBar from "../components/NavBar";
 import Logo from "../components/Logo";
 import { useI18n } from "../lib/i18n";
+import { useAuth } from "../context/AuthContext";
+import { createCheckoutSession } from "../lib/db";
 
 export default function Landing() {
   const { t } = useI18n();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [proLoading, setProLoading] = React.useState(false);
+
+  const onClickPro = async () => {
+    if (!user) { navigate("/register"); return; }
+    setProLoading(true);
+    try {
+      const { url } = await createCheckoutSession();
+      window.location.href = url;
+    } catch (e) {
+      toast.error(e.message || t("error"));
+      setProLoading(false);
+    }
+  };
 
   const features = [
     { icon: MapPin, title: t("feat_map_t"), text: t("feat_map_d") },
@@ -239,7 +257,7 @@ export default function Landing() {
                   <li key={i} className="flex items-start gap-2"><Zap size={13} className="text-[#6366F1] mt-0.5" /> {line}</li>
                 ))}
               </ul>
-              <button className="au-button-primary mt-8 w-full" data-testid="pricing-premium-cta">{t("plan_cta_pro")}</button>
+              <button onClick={onClickPro} disabled={proLoading} className="au-button-primary mt-8 w-full disabled:opacity-60" data-testid="pricing-premium-cta">{proLoading ? t("loading") : t("plan_cta_pro")}</button>
             </div>
           </div>
         </div>
