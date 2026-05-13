@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useParams } from "react-router-dom";
 import { GoogleMap, useJsApiLoader, Marker, Circle, InfoWindow } from "@react-google-maps/api";
 import { motion, AnimatePresence } from "framer-motion";
-import { Headphones, Play, Pause, MapPin, Check, Volume2, VolumeX, ArrowRight } from "lucide-react";
+import { Headphones, Play, Pause, MapPin, Check, Volume2, VolumeX, ArrowRight, X } from "lucide-react";
 import { getPublicProjectBySlug, trackEvent } from "../lib/db";
 import { publicUrl } from "../lib/supabase";
 import { langMeta } from "../lib/languages";
@@ -241,8 +241,6 @@ export default function VisitorExperience() {
               {projectDesc && <p className="text-white/85 mt-5 leading-relaxed text-sm md:text-base">{projectDesc}</p>}
               <div className="mt-3 text-white/60 text-xs flex items-center gap-3">
                 <span className="flex items-center gap-1.5"><MapPin size={12}/> {project.points?.length || 0} {t("v_points")}</span>
-                <span>·</span>
-                <span>{t("v_headphones")}</span>
               </div>
             </div>
             <div className="relative p-5 pb-8">
@@ -365,7 +363,7 @@ export default function VisitorExperience() {
                       <div style={{ padding: tappedPoint.image_url ? "0 4px 4px" : 4 }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600, fontSize: 14, color: "#1E1E36" }}>
                           {isVisited && <span style={{ width: 16, height: 16, borderRadius: 16, background: "#10B981", color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 10 }}>✓</span>}
-                          {tappedPoint.translations?.find(tt => tt.language === language)?.title || `${t("editor_point")} ${tappedIdx + 1}`}
+                          {tappedPoint.translations?.find(tt => tt.language === language)?.title || `${t("v_step")} ${tappedIdx + 1}`}
                         </div>
                         {(tappedPoint.translations?.find(tt => tt.language === language)?.description) && (
                           <div style={{ fontSize: 12, color: "#8E8EA8", marginTop: 4, lineHeight: 1.4 }}>
@@ -522,13 +520,10 @@ function PlayerSheet({ point, language, index, audioRef, onClose, onPlayingChang
             <img src={publicUrl(point.image_url)} alt="" className="w-full h-full object-cover" data-testid="visitor-player-image" />
           </div>
         )}
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="label-eyebrow flex items-center gap-2"><Check size={11} className="text-[#6366F1]"/> {t("editor_point")} {index} · {t("v_player_listen")}</div>
-            <h3 className="text-2xl font-medium mt-2 tracking-tight">{tr.title || `${t("editor_point")} ${index}`}</h3>
-            {tr.description && <p className="text-[#D2D2E0] mt-2 leading-relaxed text-sm">{tr.description}</p>}
-          </div>
-          <button onClick={onClose} className="text-[#A0A0B8] hover:text-white text-xs" data-testid="visitor-player-close">{t("v_player_close")}</button>
+        <div>
+          <div className="label-eyebrow flex items-center gap-2"><Check size={11} className="text-[#6366F1]"/> {t("v_step")} {index} · {t("v_player_listen")}</div>
+          <h3 className="text-2xl font-medium mt-2 tracking-tight">{tr.title || `${t("v_step")} ${index}`}</h3>
+          {tr.description && <p className="text-[#D2D2E0] mt-2 leading-relaxed text-sm">{tr.description}</p>}
         </div>
 
         <div className="mt-5">
@@ -549,6 +544,16 @@ function PlayerSheet({ point, language, index, audioRef, onClose, onPlayingChang
               {playing ? <Pause size={20} fill="white"/> : <Play size={20} fill="white" className="ml-0.5"/>}
             </button>
           )}
+        </div>
+
+        <div className="mt-5 pt-4 border-t border-white/[0.06] flex items-center justify-center">
+          <button
+            onClick={onClose}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-white/[0.04] hover:bg-white/[0.10] border border-white/[0.08] text-[var(--au-ink-soft)] hover:text-white text-xs font-medium transition-all"
+            data-testid="visitor-player-close"
+          >
+            <X size={13}/> {t("v_player_close")}
+          </button>
         </div>
       </div>
     </motion.div>
