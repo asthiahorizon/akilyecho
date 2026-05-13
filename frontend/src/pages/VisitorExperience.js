@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useParams } from "react-router-dom";
 import { GoogleMap, useJsApiLoader, Marker, Circle, InfoWindow } from "@react-google-maps/api";
 import { motion, AnimatePresence } from "framer-motion";
-import { Headphones, Play, Pause, MapPin, Check, Volume2, VolumeX, ArrowRight, X } from "lucide-react";
+import { Headphones, Play, Pause, MapPin, Check, Volume2, VolumeX, ArrowRight, X, DoorOpen } from "lucide-react";
 import { getPublicProjectBySlug, trackEvent } from "../lib/db";
 import { publicUrl } from "../lib/supabase";
 import { langMeta } from "../lib/languages";
@@ -57,6 +57,7 @@ export default function VisitorExperience() {
   const [muted, setMuted] = useState(false);
   const [isPointPlaying, setIsPointPlaying] = useState(false);
   const [completed, setCompleted] = useState(false);
+  const [quitConfirm, setQuitConfirm] = useState(false);
   const audioRef = useRef(null);
   const ambianceRef = useRef(null);
   const watchIdRef = useRef(null);
@@ -432,6 +433,7 @@ export default function VisitorExperience() {
                   index={(project.points || []).findIndex(p => p.id === activePoint.id) + 1}
                   audioRef={audioRef}
                   onClose={onPlayerClose}
+                  onQuit={() => setQuitConfirm(true)}
                   onPlayingChange={setIsPointPlaying}
                 />
               )}
@@ -444,6 +446,23 @@ export default function VisitorExperience() {
                   totalPoints={totalPoints}
                   onReplay={() => { setCompleted(false); setVisited(new Set()); }}
                   onClose={() => setCompleted(false)}
+                />
+              )}
+            </AnimatePresence>
+
+            <AnimatePresence>
+              {quitConfirm && (
+                <QuitConfirmModal
+                  onCancel={() => setQuitConfirm(false)}
+                  onConfirm={() => {
+                    setQuitConfirm(false);
+                    setActivePoint(null);
+                    setIsPointPlaying(false);
+                    setVisited(new Set());
+                    setCompleted(false);
+                    // Scroll back to top so visitor lands on the welcome screen
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
                 />
               )}
             </AnimatePresence>
@@ -461,7 +480,7 @@ export default function VisitorExperience() {
   );
 }
 
-function PlayerSheet({ point, language, index, audioRef, onClose, onPlayingChange }) {
+function PlayerSheet({ point, language, index, audioRef, onClose, onQuit, onPlayingChange }) {
   const { t } = useI18n();
   const tr = point.translations?.find(tt => tt.language === language) || point.translations?.[0] || {};
   const [playing, setPlaying] = useState(false);
@@ -546,13 +565,20 @@ function PlayerSheet({ point, language, index, audioRef, onClose, onPlayingChang
           )}
         </div>
 
-        <div className="mt-5 pt-4 border-t border-white/[0.06] flex items-center justify-center">
+        <div className="mt-5 pt-4 border-t border-white/[0.06] flex flex-col sm:flex-row items-center justify-center gap-2">
           <button
             onClick={onClose}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-white/[0.04] hover:bg-white/[0.10] border border-white/[0.08] text-[var(--au-ink-soft)] hover:text-white text-xs font-medium transition-all"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-white/[0.04] hover:bg-white/[0.10] border border-white/[0.08] text-[var(--au-ink-soft)] hover:text-white text-xs font-medium transition-all w-full sm:w-auto"
             data-testid="visitor-player-close"
           >
             <X size={13}/> {t("v_player_close")}
+          </button>
+          <button
+            onClick={onQuit}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-transparent border border-transparent text-[var(--au-ink-mute)] hover:text-[#FCA5A5] hover:bg-[#7F1D1D]/15 text-xs font-medium transition-all w-full sm:w-auto"
+            data-testid="visitor-player-quit"
+          >
+            <DoorOpen size={13}/> {t("v_player_quit")}
           </button>
         </div>
       </div>
@@ -598,3 +624,50 @@ function CompletionModal({ projectName, totalPoints, onReplay, onClose }) {
     </motion.div>
   );
 }
+
+function QuitConfirmModal({ onCancel, onConfirm }) {
+  const { t } = useI18n();
+  return (
+    <motion.div
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      className="absolute inset-0 z-40 flex items-center justify-center px-5"
+      style={{ background: "rgba(10,10,20,0.78)", backdropFilter: "blur(8px)" }}
+      onClick={onCancel}
+      data-testid="visitor-quit-modal"
+    >
+      <motion.div
+        initial={{ y: 18, opacity: 0, scale: 0.97 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 18, opacity: 0 }}
+        transition={{ type: "spring", damping: 22, stiffness: 240 }}
+        className="relative bg-[#1E1E36] border border-[#484868] rounded-2xl p-6 max-w-sm w-full shadow-[0_20px_60px_-15px_rgba(0,0,0,0.7)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#7F1D1D]/40 to-[#4338CA]/20 border border-[#7F1D1D]/40 flex items-center justify-center text-[#FCA5A5] flex-shrink-0">
+            <DoorOpen size={18}/>
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="text-lg font-medium tracking-tight">{t("v_quit_title")}</div>
+            <p className="text-[var(--au-ink-soft)] mt-1 text-sm">{t("v_quit_sub")}</p>
+          </div>
+        </div>
+        <div className="mt-5 flex items-center justify-end gap-2">
+          <button
+            onClick={onCancel}
+            className="au-button-ghost text-xs"
+            data-testid="visitor-quit-cancel"
+          >
+            {t("v_quit_cancel")}
+          </button>
+          <button
+            onClick={onConfirm}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-br from-[#DC2626] to-[#9F1239] text-white font-medium text-xs border border-[#7F1D1D] hover:brightness-110 shadow-[0_8px_24px_-8px_rgba(220,38,38,0.5)] transition-all"
+            data-testid="visitor-quit-confirm"
+          >
+            <DoorOpen size={12}/> {t("v_quit_confirm")}
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
