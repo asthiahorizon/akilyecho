@@ -12,8 +12,8 @@ export default function NavBar({ minimal = false }) {
 
   return (
     <header className="sticky top-0 z-40 au-glass border-b border-[#484868]">
-      <div className="max-w-7xl mx-auto px-5 md:px-8 h-14 flex items-center justify-between">
-        <Link to="/" data-testid="nav-logo">
+      <div className="max-w-7xl mx-auto px-4 md:px-8 h-14 flex items-center justify-between gap-2">
+        <Link to="/" data-testid="nav-logo" className="flex-shrink-0">
           <Logo />
         </Link>
         {!minimal && (
@@ -24,17 +24,17 @@ export default function NavBar({ minimal = false }) {
             <a href="/#how" className="hover:text-white transition-colors" data-testid="nav-how">{t("nav_how")}</a>
           </nav>
         )}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 md:gap-2 flex-shrink-0">
           <LangSwitcher />
           {user ? (
             <>
-              <Link to="/dashboard" className="au-button-ghost" data-testid="nav-dashboard">{t("nav_studio")}</Link>
-              <button className="au-button-soft" onClick={async () => { await logout(); navigate("/"); }} data-testid="nav-logout">{t("nav_logout")}</button>
+              <Link to="/dashboard" className="au-button-ghost text-xs md:text-sm" data-testid="nav-dashboard">{t("nav_studio")}</Link>
+              <button className="au-button-soft hidden md:inline-flex" onClick={async () => { await logout(); navigate("/"); }} data-testid="nav-logout">{t("nav_logout")}</button>
             </>
           ) : (
             <>
-              <Link to="/login" className="text-[13px] text-[#D2D2E0] hover:text-white transition-colors px-3" data-testid="nav-login">{t("nav_login")}</Link>
-              <Link to="/register" className="au-button-primary" data-testid="nav-register">{t("nav_register")} →</Link>
+              <Link to="/login" className="text-xs md:text-[13px] text-[#D2D2E0] hover:text-white transition-colors px-2 md:px-3" data-testid="nav-login">{t("nav_login")}</Link>
+              <Link to="/register" className="au-button-primary text-xs md:text-sm" data-testid="nav-register"><span className="hidden sm:inline">{t("nav_register")} →</span><span className="sm:hidden">→</span></Link>
             </>
           )}
         </div>

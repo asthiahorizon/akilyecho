@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { GoogleMap, useJsApiLoader, Marker, Circle } from "@react-google-maps/api";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
-import { ArrowLeft, Trash2, Upload, Music, Image as ImageIcon, Share2, Languages as LangIcon, X, Settings2, Plus, Search, Check, Lock, Sparkles, Download, Leaf, Home, Compass, Moon, Sun, BookOpen } from "lucide-react";
+import { ArrowLeft, Trash2, Upload, Music, Image as ImageIcon, Share2, Languages as LangIcon, X, Settings2, Plus, Search, Check, Lock, Sparkles, Download, Leaf, Home, Compass, Moon, Sun, BookOpen, Menu } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { getProject, updateProject, createPoint, updatePoint as savePoint, deletePoint, uploadFile, planFor } from "../lib/db";
 import { publicUrl } from "../lib/supabase";
@@ -54,6 +54,7 @@ export default function ProjectEditor() {
   const [project, setProject] = useState(null);
   const [points, setPoints] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeLang, setActiveLang] = useState("fr");
   const [shareOpen, setShareOpen] = useState(false);
@@ -275,13 +276,21 @@ export default function ProjectEditor() {
 
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-[#1E1E36] text-[#FAFAFD]">
-      <div className="h-14 px-4 md:px-6 flex items-center justify-between border-b border-[#484868] bg-[#1E1E36] z-30 flex-shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
-          <Link to="/dashboard" className="p-1.5 hover:bg-[#484868] rounded-md text-[#D2D2E0] hover:text-white" data-testid="editor-back"><ArrowLeft size={16}/></Link>
+      <div className="h-14 px-3 md:px-6 flex items-center justify-between border-b border-[#484868] bg-[#1E1E36] z-30 flex-shrink-0">
+        <div className="flex items-center gap-2 md:gap-3 min-w-0">
+          <Link to="/dashboard" className="p-1.5 hover:bg-[#484868] rounded-md text-[#D2D2E0] hover:text-white flex-shrink-0" data-testid="editor-back"><ArrowLeft size={16}/></Link>
+          <button
+            onClick={()=>setSidebarOpen(true)}
+            className="md:hidden p-1.5 hover:bg-[#484868] rounded-md text-[#D2D2E0] hover:text-white flex-shrink-0"
+            data-testid="editor-sidebar-toggle"
+            aria-label="Open menu"
+          >
+            <Menu size={16}/>
+          </button>
           <div className="hidden md:block"><Logo size={18}/></div>
           <div className="h-4 w-px bg-[#484868] hidden md:block" />
           <div className="flex flex-col min-w-0">
-            <input value={project.name} onChange={(e)=>setProject({...project, name: e.target.value})} onBlur={()=>saveProject()} className="font-medium text-base bg-transparent outline-none truncate min-w-0 hover:bg-[#292946] focus:bg-[#292946] px-2 py-1 rounded-md" data-testid="editor-project-name" />
+            <input value={project.name} onChange={(e)=>setProject({...project, name: e.target.value})} onBlur={()=>saveProject()} className="font-medium text-sm md:text-base bg-transparent outline-none truncate min-w-0 hover:bg-[#292946] focus:bg-[#292946] px-2 py-1 rounded-md max-w-[180px] md:max-w-none" data-testid="editor-project-name" />
             <button
               type="button"
               onClick={() => { navigator.clipboard.writeText(`${window.location.origin}/e/${project.slug}`); toast.success(t("share_copied")); }}
@@ -292,22 +301,38 @@ export default function ProjectEditor() {
               /e/{project.slug}
             </button>
           </div>
-          <span className="au-chip text-[10px] hidden md:inline-flex"><span className="au-dot au-dot-live" /> {t("editor_autosave")}</span>
+          <span className="au-chip text-[10px] hidden lg:inline-flex"><span className="au-dot au-dot-live" /> {t("editor_autosave")}</span>
         </div>
-        <div className="flex items-center gap-1.5">
-          <button onClick={()=>setSettingsOpen(true)} className="au-button-soft" data-testid="editor-settings"><Settings2 size={13}/> {t("editor_settings")}</button>
-          <button onClick={()=>setShareOpen(true)} className="au-button-soft" data-testid="editor-share"><Share2 size={13}/> {t("editor_share")}</button>
+        <div className="flex items-center gap-1.5 flex-shrink-0">
+          <button onClick={()=>setSettingsOpen(true)} className="au-button-soft" data-testid="editor-settings"><Settings2 size={13}/> <span className="hidden md:inline">{t("editor_settings")}</span></button>
+          <button onClick={()=>setShareOpen(true)} className="au-button-soft" data-testid="editor-share"><Share2 size={13}/> <span className="hidden md:inline">{t("editor_share")}</span></button>
         </div>
       </div>
 
-      <div className="flex-1 grid grid-cols-1 md:grid-cols-[260px_1fr] lg:grid-cols-[260px_1fr_380px] overflow-hidden">
-        <aside className="border-r border-[#484868] bg-[#252540] overflow-y-auto p-4 hidden md:block">
+      <div className="flex-1 grid grid-cols-1 md:grid-cols-[260px_1fr] lg:grid-cols-[260px_1fr_380px] overflow-hidden relative">
+        {/* Mobile backdrop for sidebar */}
+        <AnimatePresence>
+          {sidebarOpen && (
+            <motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              className="md:hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-30"
+              onClick={()=>setSidebarOpen(false)}
+              data-testid="editor-sidebar-backdrop"
+            />
+          )}
+        </AnimatePresence>
+
+        <aside className={`border-r border-[#484868] bg-[#252540] overflow-y-auto p-4 md:block fixed md:relative top-14 md:top-auto bottom-0 left-0 w-72 md:w-auto z-40 md:z-auto transition-transform duration-300 ${sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`} data-testid="editor-sidebar">
+          <div className="md:hidden flex items-center justify-between mb-3">
+            <Logo size={16}/>
+            <button onClick={()=>setSidebarOpen(false)} className="p-1.5 hover:bg-[#3A3A55] rounded-md text-[#D2D2E0]" data-testid="editor-sidebar-close" aria-label="Close menu"><X size={14}/></button>
+          </div>
           <div className="text-[11px] uppercase tracking-wider text-[#A0A0B8] font-medium px-2 mb-2">{t("editor_points")} · {points.length}</div>
           <div className="space-y-0.5">
             {points.map((p, i) => {
               const tr = p.translations?.find(tt => tt.language === activeLang) || p.translations?.[0];
               return (
-                <button key={p.id} onClick={()=>setSelectedId(p.id)} className={`w-full text-left p-2 rounded-md text-sm transition-colors flex items-center gap-2.5 ${selectedId === p.id ? "bg-[#6366F1]/15 border border-[#6366F1]/40" : "border border-transparent hover:bg-[#353555]"}`} data-testid={`editor-point-list-${p.id}`}>
+                <button key={p.id} onClick={()=>{ setSelectedId(p.id); setSidebarOpen(false); }} className={`w-full text-left p-2 rounded-md text-sm transition-colors flex items-center gap-2.5 ${selectedId === p.id ? "bg-[#6366F1]/15 border border-[#6366F1]/40" : "border border-transparent hover:bg-[#353555]"}`} data-testid={`editor-point-list-${p.id}`}>
                   <span className="w-5 h-5 rounded-full bg-[#6366F1] text-white text-[10px] flex items-center justify-center flex-shrink-0">{i+1}</span>
                   <span className="truncate">{tr?.title || `${t("editor_point")} ${i+1}`}</span>
                 </button>
@@ -448,24 +473,31 @@ export default function ProjectEditor() {
 
         <AnimatePresence>
           {selectedPoint && (
-            <motion.aside initial={{ x: 30, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 30, opacity: 0 }} className="border-l border-[#484868] bg-[#252540] overflow-y-auto p-5 absolute right-0 top-0 bottom-0 w-full max-w-[400px] lg:relative lg:max-w-none z-20" data-testid="editor-point-panel">
-              <PointPanel
-                key={selectedPoint.id}
-                point={selectedPoint}
-                project={project}
-                index={points.findIndex(p => p.id === selectedPoint.id) + 1}
-                activeLang={activeLang}
-                setActiveLang={setActiveLang}
-                onUpdate={(patch) => updateLocalPoint(selectedPoint.id, patch)}
-                onUpdateTranslation={(field, value) => updateTranslation(selectedPoint.id, activeLang, field, value)}
-                onUploadAudio={(e) => onUploadAudio(e, selectedPoint.id)}
-                onUploadImage={(e) => onUploadPointImage(e, selectedPoint.id)}
-                onGenerateTTS={(voice, text) => onGenerateTTS(selectedPoint.id, voice, text)}
-                canUseAI={limits.allow_ai}
-                onClose={() => setSelectedId(null)}
-                onDelete={() => onDeletePoint(selectedPoint.id)}
+            <>
+              <motion.div
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                className="lg:hidden absolute inset-0 bg-black/40 backdrop-blur-[2px] z-10"
+                onClick={() => setSelectedId(null)}
               />
-            </motion.aside>
+              <motion.aside initial={{ x: 30, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 30, opacity: 0 }} className="border-l border-[#484868] bg-[#252540] overflow-y-auto p-4 md:p-5 absolute right-0 top-0 bottom-0 w-full sm:max-w-[420px] lg:relative lg:max-w-none z-20" data-testid="editor-point-panel">
+                <PointPanel
+                  key={selectedPoint.id}
+                  point={selectedPoint}
+                  project={project}
+                  index={points.findIndex(p => p.id === selectedPoint.id) + 1}
+                  activeLang={activeLang}
+                  setActiveLang={setActiveLang}
+                  onUpdate={(patch) => updateLocalPoint(selectedPoint.id, patch)}
+                  onUpdateTranslation={(field, value) => updateTranslation(selectedPoint.id, activeLang, field, value)}
+                  onUploadAudio={(e) => onUploadAudio(e, selectedPoint.id)}
+                  onUploadImage={(e) => onUploadPointImage(e, selectedPoint.id)}
+                  onGenerateTTS={(voice, text) => onGenerateTTS(selectedPoint.id, voice, text)}
+                  canUseAI={limits.allow_ai}
+                  onClose={() => setSelectedId(null)}
+                  onDelete={() => onDeletePoint(selectedPoint.id)}
+                />
+              </motion.aside>
+            </>
           )}
         </AnimatePresence>
       </div>

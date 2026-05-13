@@ -237,7 +237,7 @@ export default function VisitorExperience() {
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/15 bg-black/40 backdrop-blur text-xs text-white/80 self-start">
                 <span className="au-dot" /> {t("v_immersive")}
               </div>
-              <h1 className="text-5xl md:text-7xl mt-5 leading-[0.95] font-medium tracking-tight">{projectName}</h1>
+              <h1 className="text-4xl sm:text-5xl md:text-7xl mt-5 leading-[0.95] font-medium tracking-tight">{projectName}</h1>
               {projectDesc && <p className="text-white/85 mt-5 leading-relaxed text-sm md:text-base">{projectDesc}</p>}
               <div className="mt-3 text-white/60 text-xs flex items-center gap-3">
                 <span className="flex items-center gap-1.5"><MapPin size={12}/> {project.points?.length || 0} {t("v_points")}</span>

@@ -36,7 +36,7 @@ export default function Logo({ className = "", size = 28, showWordmark = true, v
             Akily <span style={{ background: `linear-gradient(90deg, ${indigo}, ${violet})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>Echo</span>
           </span>
           {showSuite && (
-            <span className="text-[9px] uppercase tracking-[0.18em] mt-0.5" style={{ color: muted }}>
+            <span className="hidden sm:inline text-[9px] uppercase tracking-[0.18em] mt-0.5" style={{ color: muted }}>
               Akily Suite
             </span>
           )}

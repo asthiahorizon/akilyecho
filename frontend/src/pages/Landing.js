@@ -59,7 +59,7 @@ export default function Landing() {
 
         <div className="relative max-w-7xl mx-auto px-5 md:px-8 pt-20 md:pt-28 pb-24 md:pb-36">
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7 }}>
-            <h1 className="text-5xl md:text-7xl lg:text-[88px] font-medium tracking-[-0.04em] leading-[0.95] max-w-4xl">
+            <h1 className="text-4xl sm:text-5xl md:text-7xl lg:text-[88px] font-medium tracking-[-0.04em] leading-[0.95] max-w-4xl">
               {t("hero_title_1")}<br />
               <span className="text-[#D2D2E0]">{t("hero_title_2")}</span>
             </h1>
