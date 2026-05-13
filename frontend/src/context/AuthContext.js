@@ -50,9 +50,15 @@ export function AuthProvider({ children }) {
   }, [refresh]);
 
   const login = async (email, password) => {
-    const { error } = await supabase.auth.signInWithPassword({ email: email.toLowerCase(), password });
-    if (error) return { ok: false, error: error.message };
-    return { ok: true };
+    try {
+      const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("Connection timeout. Check your network or try again.")), 15000));
+      const call = supabase.auth.signInWithPassword({ email: email.toLowerCase(), password });
+      const { error } = await Promise.race([call, timeout]);
+      if (error) return { ok: false, error: error.message };
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e.message || "Login failed" };
+    }
   };
 
   const register = async (email, password, name) => {
