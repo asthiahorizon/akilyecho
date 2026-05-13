@@ -180,16 +180,10 @@ export default function VisitorExperience() {
   const onMarkerClick = (point) => setTappedPoint(point);
   const onListenTapped = () => {
     if (!tappedPoint) return;
-    const allowed = isVisitedPoint(tappedPoint) || isUnlocked(tappedPoint);
-    if (!allowed) return;
+    // First-time listen is GPS-only (handled in useEffect). The popup only allows replay of already-visited points.
+    if (!isVisitedPoint(tappedPoint)) return;
     setActivePoint(tappedPoint);
-    if (!visited.has(tappedPoint.id)) {
-      setVisited(prev => new Set(prev).add(tappedPoint.id));
-      trackEvent({ projectId: project.id, pointId: tappedPoint.id, eventType: "listen" });
-    } else {
-      // Re-track a replay listen event so analytics reflect total listens.
-      trackEvent({ projectId: project.id, pointId: tappedPoint.id, eventType: "listen" });
-    }
+    trackEvent({ projectId: project.id, pointId: tappedPoint.id, eventType: "listen" });
     setTappedPoint(null);
   };
 
@@ -339,6 +333,9 @@ export default function VisitorExperience() {
                   const isVisited = isVisitedPoint(tappedPoint);
                   const isUnlk = isUnlocked(tappedPoint);
                   const lockedRequiredIdx = nextRequiredIndex; // 0-based
+                  const inRange = userPos ? distanceMeters(userPos, { lat: tappedPoint.latitude, lng: tappedPoint.longitude }) <= tappedPoint.trigger_radius : false;
+                  const distM = userPos ? Math.round(distanceMeters(userPos, { lat: tappedPoint.latitude, lng: tappedPoint.longitude })) : null;
+                  const distLabel = distM == null ? "—" : (distM < 1000 ? `${distM} m` : `${(distM/1000).toFixed(1)} km`);
                   return (
                   <InfoWindow
                     position={{ lat: tappedPoint.latitude, lng: tappedPoint.longitude }}
@@ -377,14 +374,29 @@ export default function VisitorExperience() {
                             <span style={{ fontSize: 13 }}>🔒</span>
                             {t("v_popup_locked").replace("{n}", String(lockedRequiredIdx + 1))}
                           </div>
-                        ) : (
+                        ) : isVisited ? (
+                          // Already visited: replay anywhere.
                           <button
                             onClick={onListenTapped}
-                            style={{ marginTop: 10, width: "100%", padding: "8px 10px", background: isVisited ? "linear-gradient(135deg, #475569, #334155)" : "linear-gradient(135deg, #6366F1, #8B5CF6)", color: "#fff", border: 0, borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, boxShadow: isVisited ? "0 4px 14px -4px rgba(71,85,105,0.45)" : "0 4px 14px -4px rgba(99,102,241,0.55)" }}
-                            data-testid={isVisited ? "visitor-popup-replay" : "visitor-popup-listen"}
+                            style={{ marginTop: 10, width: "100%", padding: "8px 10px", background: "linear-gradient(135deg, #475569, #334155)", color: "#fff", border: 0, borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, boxShadow: "0 4px 14px -4px rgba(71,85,105,0.45)" }}
+                            data-testid="visitor-popup-replay"
                           >
-                            {isVisited ? `↻ ${t("v_popup_replay")}` : `▶ ${t("v_listen_btn")}`}
+                            ↻ {t("v_popup_replay")}
                           </button>
+                        ) : (
+                          // Unlocked but NOT yet visited: only inform — audio triggers automatically by GPS once inside the radius.
+                          <div
+                            style={{ marginTop: 10, padding: "10px 12px", background: inRange ? "linear-gradient(135deg, rgba(99,102,241,0.10), rgba(139,92,246,0.10))" : "#F3F4F6", border: inRange ? "1px solid rgba(99,102,241,0.35)" : "1px solid #E5E7EB", borderRadius: 8, fontSize: 11, color: inRange ? "#4338CA" : "#6B7280" }}
+                            data-testid="visitor-popup-approach"
+                          >
+                            <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600 }}>
+                              <span style={{ fontSize: 13 }}>{inRange ? "🎧" : "📍"}</span>
+                              {inRange ? t("v_popup_inrange") : t("v_popup_approach").replace("{d}", distLabel)}
+                            </div>
+                            <div style={{ marginTop: 4, fontSize: 10, color: inRange ? "#6366F1" : "#9CA3AF" }}>
+                              {t("v_popup_auto_hint")}
+                            </div>
+                          </div>
                         )}
 
                         <button
